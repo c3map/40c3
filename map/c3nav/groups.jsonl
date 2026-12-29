@@ -1,0 +1,35 @@
+{"id":292,"name":"Backstage","category":2,"hierarchy":0,"priority":0,"color":"#D6D6D6","icon":"door_open"}
+{"id":293,"name":"WC","category":1,"hierarchy":0,"priority":-1,"color":"#FAF0C7","icon":"wc"}
+{"id":297,"name":"barrier-free WC","name_de":"barrierefreies WC","category":1,"hierarchy":0,"priority":0}
+{"id":298,"name":"Airspace lighter and stuff","name_de":"Luftraum heller und so","category":2,"hierarchy":0,"priority":0,"color":"rgba(255, 255, 255, 0.05)"}
+{"id":309,"name":"Escalator","name_de":"Rolltreppe","category":2,"hierarchy":0,"priority":1,"color":"#dddddd"}
+{"id":310,"name":"Elevator","name_de":"Aufzug","category":2,"hierarchy":0,"priority":0,"color":"#00ffff","icon":"elevator"}
+{"id":311,"name":"Freight Elevator","name_de":"Lastenaufzug","category":2,"hierarchy":0,"priority":0,"color":"#0099ff","icon":"elevator"}
+{"id":783,"name":"Team Room","name_de":"Teamraum","category":34,"hierarchy":0,"priority":0,"color":"#F7E6E6","label_style":3}
+{"id":784,"name":"Helpdesk","category":34,"hierarchy":0,"priority":200,"color":"#FFB0AF","label_style":4}
+{"id":794,"name":"Welcome Center","name_de":"Willkommenszentrum","category":34,"hierarchy":0,"priority":0}
+{"id":803,"name":"Vending","name_de":"Verkauf","category":34,"hierarchy":0,"priority":4,"color":"#99CEFF","icon":"store","label_style":4}
+{"id":806,"name":"CERT / First Aid","name_de":"CERT / Erste Hilfe","category":2,"hierarchy":0,"priority":20,"color":"#E7514D","icon":"local_hospital"}
+{"id":828,"name":"Self-organized Sessions","category":34,"hierarchy":1,"priority":145,"color":"#A0F998","icon":"record_voice_over","label_style":4}
+{"id":829,"name":"Lecture Hall","name_de":"Vortragssaal","category":34,"hierarchy":0,"priority":190,"color":"#D3CCFF","icon":"record_voice_over","label_style":1}
+{"id":832,"name":"Cash Desk","category":35,"hierarchy":0,"priority":0}
+{"id":833,"name":"Welcome Center","name_de":"Willkommenszentrum","category":35,"hierarchy":0,"priority":0}
+{"id":834,"name":"Cloakroom","category":35,"hierarchy":0,"priority":0}
+{"id":854,"name":"Quiet Room","name_de":"Ruheraum","category":2,"hierarchy":0,"priority":0,"color":"#398CD9","icon":"volume_off"}
+{"id":882,"name":"Lounge","category":34,"hierarchy":0,"priority":185,"color":"#E5B9F6","icon":"music_note","label_style":3}
+{"id":889,"name":"Angels only room","name_de":"Bereich nur für Engel","category":2,"hierarchy":0,"priority":10,"color":"#F8BA40"}
+{"id":927,"name":"Hallenmeister","category":34,"hierarchy":0,"priority":0}
+{"id":937,"name":"Bar","category":34,"hierarchy":0,"priority":186,"color":"#D3ABE3","icon":"local_bar","label_style":3}
+{"id":955,"name":"Toilets On The Air (TOTA)","category":34,"hierarchy":0,"priority":0,"icon":"settings_input_antenna"}
+{"id":975,"name":"Assembly Area etc","category":2,"hierarchy":0,"priority":1,"color":"#E6E6E6"}
+{"id":1027,"name":"Project","name_de":"Projekt","category":34,"hierarchy":0,"priority":140,"color":"#ffddba","icon":"category","label_style":5}
+{"id":1078,"name":"c3post","category":2,"hierarchy":0,"priority":0,"color":"#FFFF00"}
+{"id":1087,"name":"Catering / Food ","name_de":"Catering / Essen","category":34,"hierarchy":0,"priority":0,"color":"#C9EDDB","icon":"restaurant","label_style":3}
+{"id":1140,"name":"Assembly","category":34,"hierarchy":0,"priority":180,"icon":"group","label_style":3}
+{"id":1141,"name":"Assembly Habitat","name_de":"Assemblyhabitat","category":34,"hierarchy":-1,"priority":160,"icon":"group","label_style":2}
+{"id":2340,"name":"Smoking area","name_de":"Raucherbereich","category":34,"hierarchy":0,"priority":0}
+{"id":2357,"name":"Interpreter Cabins","name_de":"Dolmetscherkabinen","category":34,"hierarchy":0,"priority":0,"label_style":5}
+{"id":2369,"name":"c3press Angel-Tracker","category":68,"hierarchy":0,"priority":0}
+{"id":2499,"name":"Gate","name_de":"Tor","category":34,"hierarchy":0,"priority":0}
+{"id":2630,"name":"Engelsystem location","name_de":"Ort im Engelsystem","category":34,"hierarchy":0,"priority":0}
+{"id":2857,"name":"Sticker Exchange","category":34,"hierarchy":0,"priority":0,"icon":"new_label"}

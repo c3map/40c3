@@ -1,11 +1,7 @@
 /** The buildings on every floor, with their outlines from OpenStreetMap. */
-import { readFileSync } from 'node:fs';
 import type { Point } from '../src/venue/format.ts';
 import { inside } from '../src/venue/geometry.ts';
-import { exactInverse } from './projection.ts';
-
-const parse = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-const read = (name: string) => parse(`../data/${name}.json`);
+import type { VenueMap } from './map.ts';
 
 export interface Building {
 	level: number;
@@ -19,27 +15,21 @@ export interface Building {
  * The highest floor on which a building still stands, by its name or its id in OpenStreetMap, which knows no heights
  * here. Found with "npm run compare".
  */
-const HIGHEST: Record<string, string> = { A1: '3', A2: '1', A3: '1', A4: '3', 54048757: '3', 396533946: '3' };
+const HIGHEST: Record<string, string> = { A1: '3', A2: '1', A3: '1', A4: '3', 'way/54048757': '3', 'way/396533946': '3' };
 const USUALLY_HIGHEST = '2';
 
-export function readBuildings(): Building[] {
-	const toLocal = exactInverse(read('projection'));
-	const levels: any[] = read('levels');
-	const points = new Map<number, [level: number, x: number, y: number] | undefined>(read('locations').map((l: any) => [l.id, l.point]));
-	const used = (read('spaces') as any[]).flatMap((s): { level: number; point: Point }[] => {
-		const point = points.get(s.id);
-		return point ? [{ level: levels.find((l) => l.id === s.level)?.on_top_of ?? s.level, point: [point[1], point[2]] }] : [];
-	});
-	const floors = levels.filter((l) => !l.on_top_of).sort((a, b) => a.base_altitude - b.base_altitude);
-	return (parse('halls.json') as any[]).flatMap((building) => {
-		const ring: Point[] = building.geometry.map((p: any) => toLocal(p.lon, p.lat));
+export function readBuildings({ levels, rooms, halls, toLocal }: VenueMap): Building[] {
+	const used = rooms.flatMap((r) => (r.label_at ? [{ level: levels.find((l) => l.id === r.level)?.on_top_of ?? r.level, point: r.label_at }] : []));
+	const floors = levels.filter((l) => !l.on_top_of).sort((a, b) => a.altitude - b.altitude);
+	return halls.flatMap(({ id, properties: { name, building }, geometry }) => {
+		const ring = (geometry!.coordinates as Point[][])[0].map(([lng, lat]) => toLocal(lng, lat));
 		const hallLevels = new Set(used.filter((u) => inside(u.point, ring)).map((u) => u.level));
-		const isHall = building.tags.name && hallLevels.size > 0;
-		const highest = HIGHEST[building.tags.name] ?? HIGHEST[building.id] ?? USUALLY_HIGHEST;
-		const top = floors.findIndex((f) => f.short_label === highest);
+		const isHall = name && hallLevels.size > 0;
+		const highest = HIGHEST[name] ?? HIGHEST[id!] ?? USUALLY_HIGHEST;
+		const top = floors.findIndex((f) => f.label === highest);
 		return floors.flatMap(({ id: level }, i): Building[] => {
 			// One can walk below a roof.
-			if (building.tags.building === 'roof' && i === 0) return [];
+			if (building === 'roof' && i === 0) return [];
 			if (i > top && !hallLevels.has(level)) return [];
 			return [{ level, kind: !isHall ? 'neighbour' : hallLevels.has(level) ? 'hall' : 'closed', ring }];
 		});

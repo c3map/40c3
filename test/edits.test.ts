@@ -1,38 +1,124 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkEdits, formatEdits } from '../scripts/edits.ts';
+import { applyEdits, checkEdit, checkWall, FOLDERS, outdatedEdits, type Folder } from '../scripts/edits.ts';
+import { formatLines, parseLines, type Line } from '../scripts/lines.ts';
+import { readEdits, readMap } from '../scripts/map.ts';
 import { createFloor } from '../src/routing/floor.ts';
 import type { Point } from '../src/venue/format.ts';
 
-const shape = (kind: string, type: string, coordinates: unknown, level: unknown = '0') =>
-	({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { kind, level, note: 'seen on day 1' }, geometry: { type, coordinates } }] });
-const wall = shape('wall', 'LineString', [[9.97, 53.56], [9.971234567891, 53.56]]);
+const SQUARE = [[[9.97, 53.56], [9.971, 53.56], [9.971, 53.561], [9.97, 53.56]]];
+const line = (properties: object, geometry: object | null, id?: number | string) => ({ type: 'Feature', ...(id !== undefined && { id }), properties, geometry });
+const point = (lng = 9.97, lat = 53.56) => ({ type: 'Point', coordinates: [lng, lat] });
+const path = (...coordinates: unknown[]) => ({ type: 'LineString', coordinates });
 
-test('our own shapes are valid', () => {
-	const text = readFileSync(new URL('../scripts/edits.geojson', import.meta.url), 'utf8');
-	assert.doesNotThrow(() => checkEdits(JSON.parse(text)));
+test('all files in map/ are valid', () => {
+	for (const folder of Object.keys(FOLDERS) as Folder[]) assert.doesNotThrow(() => readEdits(folder));
+	const map = readMap();
+	assert.ok(map.rooms.length && map.places.length && map.paths.length);
+	for (const list of [map.rooms, map.areas, map.places, map.furniture, map.columns, map.ramps, map.stairs, map.openings]) {
+		assert.equal(new Set(list.map((item) => item.id)).size, list.length);
+	}
+});
+
+test('the examples in map/README.md work', () => {
+	const text = readFileSync(new URL('../map/README.md', import.meta.url), 'utf8');
+	const examples = [...text.matchAll(/```json\n([^`]+)```/g)].flatMap(([, json]) => parseLines<Line>(json, 'map/README.md'));
+	assert.equal(examples.length, 4);
+	// Only their format, because c3nav can remove the objects at any time.
+	for (const example of examples) assert.doesNotThrow(() => checkEdit(typeof example.id === 'string' ? 'furniture' : 'places', example));
+	for (const { kinds, properties } of Object.values(FOLDERS)) {
+		for (const name of [...Object.keys(kinds), ...Object.keys(properties)]) assert.ok(text.includes(`\`${name}\``), `${name} is explained`);
+	}
 });
 
 test('shapes keep their notes, and saving them twice changes nothing', () => {
-	const edits = checkEdits(wall);
-	assert.equal(edits.features[0].properties.note, 'seen on day 1');
-	assert.deepEqual(edits.features[0].geometry.coordinates, [[9.97, 53.56], [9.9712346, 53.56]]);
-	assert.deepEqual(checkEdits(JSON.parse(formatEdits(edits))), edits);
-	assert.deepEqual(checkEdits(JSON.parse(formatEdits({ type: 'FeatureCollection', features: [] }))).features, []);
-	assert.equal(checkEdits(shape('door', 'LineString', [[9, 53], [9, 54]], 1)).features[0].properties.level, '1');
+	const wall = checkWall(line({ kind: 'wall', level: 0, note: 'seen on day 1' }, path([9.97, 53.56], [9.971234567891, 53.56])));
+	assert.deepEqual(wall.properties, { kind: 'wall', level: '0', note: 'seen on day 1' });
+	assert.deepEqual(wall.geometry.coordinates, [[9.97, 53.56], [9.9712346, 53.56]]);
+	assert.deepEqual(parseLines(formatLines([wall, wall]), 'file', checkWall), [wall, wall]);
+	assert.equal(formatLines([]), '');
+});
+
+test('files from other programs work', () => {
+	const area = checkEdit('areas', line({ id: '1000001', name: 'Lounge', level: '1', subtitle: null, room: null }, { type: 'MultiPolygon', coordinates: [SQUARE] }));
+	assert.deepEqual(area, { type: 'Feature', id: 1000001, properties: { name: 'Lounge', level: '1' }, geometry: { type: 'Polygon', coordinates: SQUARE } });
+	const text = `\uFEFF${JSON.stringify(line({ kind: 'wall', level: '0' }, path([9, 53], [9, 54])))}\r\n\n\x1e${JSON.stringify(line({ kind: 'door', level: '0' }, path([9, 53], [9, 54])))}`;
+	assert.deepEqual(parseLines(text, 'file', checkWall).map((l) => l.properties.kind), ['wall', 'door']);
 });
 
 test('mistakes are explained', () => {
-	const wrong: [unknown, RegExp][] = [
-		[{}, /FeatureCollection/],
-		[shape('window', 'LineString', [[9, 53], [9, 54]]), /Shape 1: "kind"/],
-		[shape('wall', 'LineString', [[9, 53], [9, 54]], null), /"level" is missing/],
-		[shape('closed', 'LineString', [[9, 53], [9, 54]]), /a closed has to be a Polygon/],
-		[shape('closed', 'Polygon', [[[9, 53], [9, 54], [9, 53]]]), /too few corners/],
-		[shape('wall', 'LineString', [[9, 53], ['a', 54]]), /no coordinates/],
+	const wrong: [Folder, unknown, RegExp][] = [
+		['walls', {}, /not a GeoJSON feature/],
+		['walls', { type: 'FeatureCollection', features: [] }, /newline delimited/],
+		['walls', line({ kind: 'window', level: '0' }, path([9, 53], [9, 54])), /"kind" has to be one of closed, wall, door/],
+		['walls', line({ level: '0' }, path([9, 53], [9, 54])), /"kind" has to be/],
+		['walls', line({ kind: 'wall' }, path([9, 53], [9, 54])), /"level" is missing/],
+		['walls', line({ kind: 'closed', level: '0' }, path([9, 53], [9, 54])), /a closed has to be a Polygon/],
+		['walls', line({ kind: 'closed', level: '0' }, { type: 'Polygon', coordinates: [[[9, 53], [9, 54], [9, 53]]] }), /too few corners/],
+		['walls', line({ kind: 'closed', level: '0' }, { type: 'Polygon', coordinates: [[[9, 53], [9, 54], [8, 54], [8, 53]]] }), /last corner/],
+		['walls', line({ kind: 'wall', level: '0' }, path([9, 53], ['a', 54])), /no coordinates/],
+		['places', line({ nmae: 'Bar' }, null, 951), /"nmae" is unknown\. Possible are .*name/],
+		['places', line({ name: 5 }, null, 951), /"name" has to be a text/],
+		['places', line({ name: 'Bar', level: '0' }, point()), /needs an "id" from 1000000 on/],
+		['places', line({ level: '0' }, point(), 1000001), /"name" is missing/],
+		['places', line({ name: '' }, null, 951), /"name" is empty/],
+		['places', line({ name: 'Bar' }, point(), 1000001), /"level" is missing/],
+		['places', line({ name: 'Bar', level: '0' }, null, 1000001), /no geometry/],
 	];
-	for (const [data, message] of wrong) assert.throws(() => checkEdits(data), message);
+	for (const [folder, data, message] of wrong) assert.throws(() => checkEdit(folder, data), message);
+	assert.throws(() => parseLines(`${JSON.stringify(line({}, null, 1))}\n{"type":`, 'map/places/edits.geojsonl'), /^Error: map\/places\/edits\.geojsonl, line 2: this is not a complete JSON object/);
+	assert.throws(() => parseLines('\n{}', 'map/places/x.geojsonl', (data) => checkEdit('places', data)), /x\.geojsonl, line 2: this is not a GeoJSON feature/);
+});
+
+const BASE = [
+	line({ kind: 'place', name: 'Bar', name_de: 'Theke', level: '0', room: 7, groups: [5], icon: 'local_bar' }, point(), 1),
+	line({ kind: 'place', name: 'Sofa', level: '0', room: 7 }, point(), 2),
+] as Line[];
+const apply = (...edits: unknown[]) => {
+	const problems: string[] = [];
+	return { result: applyEdits(BASE, edits.map((e) => checkEdit('places', e)), (text) => problems.push(text)), problems };
+};
+
+test('a correction changes only what it names', () => {
+	const { result: [bar, sofa] } = apply(line({ name: 'Tea bar', name_de: null, note: 'new sign' }, null, 1));
+	assert.deepEqual(bar.properties, { ...BASE[0].properties, name: 'Tea bar', note: 'new sign' });
+	assert.deepEqual([bar.geometry, bar.isDrawn, bar.hasMoved], [BASE[0].geometry, undefined, undefined]);
+	assert.equal(sofa, BASE[1]);
+	assert.equal(BASE[0].properties.name, 'Bar', 'the original stays as it is');
+
+	const [moved] = apply(line({}, point(9.971), 1)).result;
+	assert.deepEqual([moved.properties, moved.geometry.coordinates, moved.isDrawn, moved.hasMoved], [BASE[0].properties, [9.971, 53.56], true, true]);
+	const [inOther] = apply(line({ room: 8 }, null, 1)).result;
+	assert.deepEqual([inOther.properties.room, inOther.properties.level, inOther.hasMoved], [8, undefined, undefined], 'the floor comes from the room');
+	const [shorter] = apply(line({ name_de: '', groups: [] }, null, 1)).result;
+	assert.deepEqual(shorter.properties, { kind: 'place', name: 'Bar', level: '0', room: 7 }, 'empty values delete');
+	const [other] = apply(line({ groups: ['Lounge'] }, null, 1)).result;
+	assert.deepEqual([other.properties.groups, other.properties.icon], [['Lounge'], undefined], 'the symbol comes from the new group');
+});
+
+test('objects can be added and removed', () => {
+	const { result, problems } = apply(line({ hidden: true }, null, 1), line({ name: 'Swing', level: '1' }, point(), 1000001));
+	assert.deepEqual(result.map((l) => l.id), [2, 1000001]);
+	assert.deepEqual(problems, []);
+	const twice = line({ name: 'Swing', level: '1' }, point(), 1000001);
+	assert.throws(() => apply(twice, twice), /Two objects have the id 1000001/);
+	assert.throws(() => apply(line({}, { type: 'LineString', coordinates: [[9, 53], [9, 54]] }, 1)), /has to be a Point/);
+});
+
+test('an update of c3nav cannot break anything', () => {
+	const { result, problems } = apply(line({ name: 'Gone' }, null, 99));
+	assert.deepEqual(result.map((l) => l.id), [1, 2]);
+	assert.match(problems.join(), /^99 does not exist in c3nav/);
+
+	const change = (id: number, properties: object, geometry = BASE[0].geometry) => BASE.map((l) => (l.id === id ? { ...l, properties: { ...l.properties, ...properties }, geometry } : l));
+	const outdated = (edit: unknown, after: Line[]) => outdatedEdits([checkEdit('places', edit)], BASE, after).map((o) => `${o.id} ${o.changes}`);
+	assert.deepEqual(outdated(line({ name: 'Tea bar' }, null, 1), change(1, { name: 'Coffee bar' })), ['1 name']);
+	assert.deepEqual(outdated(line({ name: 'Tea bar' }, null, 1), change(1, { icon: 'cup' }, { type: 'Point', coordinates: [1, 2] })), [], 'something else has changed');
+	assert.deepEqual(outdated(line({}, point(9.971), 1), change(1, {}, { type: 'Point', coordinates: [1, 2] })), ['1 shape or position']);
+	assert.deepEqual(outdated(line({ hidden: true }, null, 1), change(1, { name: 'Coffee bar' })), ['1 name']);
+	assert.deepEqual(outdated(line({ name: 'Tea bar' }, null, 1), [BASE[1]]), ['1 removed']);
+	assert.deepEqual(outdated(line({ name: 'Swing', level: '1' }, point(), 1000001), []), [], 'our own places are not in c3nav');
 });
 
 test('one can walk through a door, but not through the wall', () => {

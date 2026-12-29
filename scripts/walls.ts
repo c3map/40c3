@@ -1,8 +1,9 @@
 /**
- * Traces walls, closed parts, unused buildings, doors and the floors of rooms from c3nav's public map images into scripts/walls.geojson,
- * because its API does not give their shapes to guests, only a rectangle for every room. Run it by hand with "npm run walls". Everything from this source is in that one file.
+ * Traces walls, closed parts, unused buildings, doors and the floors of rooms from c3nav's public map images into
+ * map/walls/traced.geojsonl, because its API does not give their shapes to guests, only a rectangle for every room. Run it
+ * by hand with "npm run walls". Everything from this source is in that one file.
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { chromium } from 'playwright';
 import { decodePath, project, type Point, type Venue } from '../src/venue/format.ts';
@@ -10,6 +11,9 @@ import { inside } from '../src/venue/geometry.ts';
 import { createCache } from '../tools/compare/cache.ts';
 import { sizeOf, tilesIn } from '../tools/compare/grid.ts';
 import { readBuildings } from './buildings.ts';
+import { formatLines } from './lines.ts';
+import { readMap, TRACED, writeGenerated } from './map.ts';
+import { polygonsOfShape } from './openings.ts';
 import { createClock, createPace } from './pace.ts';
 import { areaOf, grow, paint, polygonsOf, seamsOf, type Mask, type Polygon } from './vectorize.ts';
 
@@ -23,13 +27,11 @@ const RECTANGULAR = 0.5;
 const REACH = 4;
 /** The images are one pixel larger. The last row and column are the first ones of the next image. */
 const IMAGE = 257;
-const read = async (path: string) => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
 
-const venue: Venue = await read('../public/venue.json');
-const spaces: { id: number; level: number; outside: boolean; geometry?: any }[] = await read('../data/spaces.json');
-const holes: { space: number; geometry: any }[] = await read('../data/holes.json');
-const footprints: Record<string, any> = await read('../data/footprints.json');
-const points = new Map<number, [level: number, x: number, y: number]>((await read('../data/locations.json')).map((l: any) => [l.id, l.point]));
+/** Everything is like in c3nav, without our corrections, because its images do not show them. "npm run walls" also packs the map without them. */
+const venue: Venue = JSON.parse(await readFile(new URL('../public/venue.json', import.meta.url), 'utf8'));
+const map = readMap({ withEdits: false });
+if (venue.mapUpdate !== map.info.mapUpdate) throw new Error('public/venue.json is outdated. Use "npm run walls", which packs the map first.');
 /** Milliseconds between two requests of all threads together, so that c3nav's server has time for its visitors. */
 const PAUSE = 200;
 const clock: BigInt64Array = isMainThread ? createClock() : workerData.clock;
@@ -128,11 +130,11 @@ function shadowsOf({ width, height, data: grey }: Mask): Mask {
 	return { width, height, data };
 }
 
-const buildings = readBuildings();
+const buildings = readBuildings(map);
 const features: unknown[] = [];
 async function trace({ id: level, label }: Venue['levels'][number]): Promise<void> {
 	const halls = ringsOn(level);
-	const rooms = spaces.filter((s) => main(s.level) === level).map((s) => ({ ...s, ring: (s.geometry ?? footprints[s.id]).coordinates[0] as Point[] }));
+	const rooms = map.rooms.filter((r) => main(r.level) === level).map((r) => ({ ...r, ring: polygonsOfShape(r.geometry)[0][0] }));
 	// Bridges and other rooms between the halls.
 	const between = rooms.filter((r) => {
 		const [[x0, y0], [x1, y1]] = boxOf(r.ring);
@@ -140,7 +142,8 @@ async function trace({ id: level, label }: Venue['levels'][number]): Promise<voi
 	}).map((r) => r.ring);
 	if (!halls.length && !between.length) return;
 	// The opening of a floor can reach into a hall that is not used there, so not all of that hall is closed.
-	const onFloor = holes.filter((h) => rooms.some((r) => r.id === h.space)).flatMap(({ geometry }): Point[][] => (geometry.type === 'Polygon' ? [geometry.coordinates[0]] : geometry.coordinates.map((p: Point[][]) => p[0])));
+	const holes = map.openings.filter((o) => rooms.some((r) => r.id === o.room)).map((o) => ({ room: o.room!, outlines: polygonsOfShape(o.geometry).map(([outline]) => outline) }));
+	const onFloor = holes.flatMap((h) => h.outlines);
 	const unused = [...new Map(venue.halls.map((s) => [JSON.stringify(s[1]), decodePath(s[1][0], true)])).values()]
 		.filter((ring) => !halls.some((h) => JSON.stringify(h) === JSON.stringify(ring)) && onFloor.some((o) => sharedArea(o, ring) > 20));
 	const areas = [...halls, ...between, ...unused];
@@ -187,9 +190,7 @@ async function trace({ id: level, label }: Venue['levels'][number]): Promise<voi
 	// In openings, one sees the darker floor below, but closed parts can stand there. The same goes for everything around
 	// the halls, except for the buildings that are known from OpenStreetMap.
 	const openings = mask();
-	for (const { space, geometry } of holes) {
-		if (rooms.some((r) => r.id === space)) for (const polygon of geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates) paint(openings, toPixels(polygon[0]));
-	}
+	for (const outline of onFloor) paint(openings, toPixels(outline));
 	const allOpenings: Mask = { width, height, data: openings.data.slice() };
 	// Elevators can stand in an opening. The rectangles of such small rooms are exact, but do not include the walls.
 	const small = mask();
@@ -286,7 +287,7 @@ async function trace({ id: level, label }: Venue['levels'][number]): Promise<voi
 	/** The ground outside. Ramps in the halls have the same colour, but are part of a room. */
 	const isGround = (i: number) => !allowed.data[i] && Math.abs(grey[i] - 0xdc) < 3 && Math.abs(grey[i + 3] - 0xdc) < 3 && Math.abs(grey[i + 3 * width] - 0xdc) < 3;
 	for (const room of rooms) {
-		const floor = floorOf(room.ring, points.get(room.id));
+		const floor = floorOf(room.ring, room.label_at);
 		if (!floor) {
 			missing.push(`${room.id} (${Math.round(areaOf(room.ring))} m²)`);
 			continue;
@@ -371,7 +372,7 @@ async function trace({ id: level, label }: Venue['levels'][number]): Promise<voi
 		}
 	}
 	/** Fills the floor from the known point of a room up to its walls and doors, but not beyond its rectangle. */
-	function floorOf(rectangle: Point[], point?: [number, number, number]): { polygon: Polygon; share: number } | undefined {
+	function floorOf(rectangle: Point[], point?: Point): { polygon: Polygon; share: number } | undefined {
 		if (!point) return;
 		const ring = toPixels(rectangle);
 		const [[a, b], [c, d]] = boxOf(ring);
@@ -386,7 +387,7 @@ async function trace({ id: level, label }: Venue['levels'][number]): Promise<voi
 		}
 		// There are hairlines between doors and walls. Through them, the floor would get into the shadow outside.
 		free.data = grow(free, -2).data;
-		const [[px, py]] = toPixels([[point[1], point[2]]]);
+		const [[px, py]] = toPixels([point]);
 		const [sx, sy] = [Math.floor(px) - x1, Math.floor(py) - y1];
 		let start = -1;
 		// The point can be in a thin wall. Then the nearest free pixel counts.
@@ -451,13 +452,13 @@ async function trace({ id: level, label }: Venue['levels'][number]): Promise<voi
 		// The outlines of the halls are a bit too large, so there is also some ground.
 		if (area < 1 || samples.length < 3 || ground > samples.length / 2) continue;
 		const share = (ring: Point[]) => samples.filter((p) => inside(p, ring)).length / samples.length;
-		const owner = holes.filter((h) => h.geometry.type === 'Polygon' && rooms.some((r) => r.id === h.space)).find((h) => share(h.geometry.coordinates[0]) > 0.6)?.space
+		const owner = holes.find((h) => h.outlines.some((outline) => share(outline) > 0.6))?.room
 			?? rooms.filter((r) => share(r.ring) > 0.8).sort((p, q) => areaOf(p.ring) - areaOf(q.ring))[0]?.id;
 		if (owner) floors.push({ id: owner, polygon });
 		if (!owner || area > 20) console.log(`  ${Math.round(area)} m² at ${samples[0].map(Math.round).join(', ')} belong to ${owner ? `room ${owner}` : 'no room'}`);
 	}
 	for (const { id, polygon } of floors) {
-		features.push({ type: 'Feature', properties: { kind: 'room', level: label, id }, geometry: { type: 'Polygon', coordinates: polygon.map((ring) => ring.map(toLngLat)) } });
+		features.push({ type: 'Feature', properties: { kind: 'room', level: label, room: id }, geometry: { type: 'Polygon', coordinates: polygon.map((ring) => ring.map(toLngLat)) } });
 	}
 	const corners = (list: Polygon[]) => list.reduce((sum, p) => sum + p.reduce((s, r) => s + r.length - 1, 0), 0);
 	console.log(`Level ${label}: ${found.length} images, ${walls.length} closed parts with ${corners(walls)} corners, ${gaps.length} doors with ${corners(gaps)} corners, ${new Set(floors.map((f) => f.id)).size} rooms with ${corners(floors.map((f) => f.polygon))} corners${missing.length ? `, not found: ${missing.join(', ')}` : ''}`);
@@ -468,8 +469,7 @@ if (isMainThread) {
 		const worker = new Worker(new URL(import.meta.url), { workerData: { level, clock } });
 		worker.once('message', resolve).once('error', reject);
 	})));
-	const source = 'Traced from the public map images of https://40c3.c3nav.de/, not from its API. See scripts/walls.ts.';
-	await writeFile(new URL('walls.geojson', import.meta.url), `{"type":"FeatureCollection","source":${JSON.stringify(source)},"mapUpdate":${JSON.stringify(venue.mapUpdate)},"features":[\n${floors.flat().map((f) => JSON.stringify(f)).join(',\n')}\n]}\n`);
+	writeGenerated(TRACED, formatLines(floors.flat()), venue.mapUpdate);
 } else {
 	await trace(workerData.level);
 	await browser!.close();

@@ -1,7 +1,7 @@
 # 40C3 Map
 
 An unofficial vector map of the 40C3 venue. It takes the data from the public [c3nav](https://40c3.c3nav.de/) API,
-packs it into one small file and draws it with MapLibre. After the first visit, it also works offline.
+adds what people [correct and draw](map/README.md), packs everything into one small file and draws it with MapLibre. After the first visit, it also works offline.
 
 **Open the map: <https://40c3.c3map.de/>**, or in short <https://c3map.de/>, which
 [forwards](https://github.com/c3map/c3map.de) to the current map.
@@ -30,7 +30,7 @@ finding your own position. This map would not exist without its data.
 
 ```sh
 npm install
-npm run data   # download and pack the map
+npm run data   # download the newest map and talks, and pack them
 npm run dev
 ```
 
@@ -38,21 +38,22 @@ Offline use needs the production version: `npm run build && npx vite preview`.
 
 ## How it works
 
-| Step         | File                       | Result                                                                                                                                                |
-| ------------ | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Download     | `scripts/fetch.ts`         | API responses in `data/`                                                                                                                              |
-| Talks        | `scripts/talks.ts`         | `data/talks.json`: talks and sessions, from the [schedule](https://api.events.ccc.de/congress/2026/schedule.json)                                     |
-| Halls        | `scripts/halls.ts`         | `scripts/halls.json`: outer walls of the halls and four neighbouring buildings from OpenStreetMap, renewed by hand with `npm run halls`               |
-| Own shapes   | `scripts/edits.geojson`    | Closed rooms, walls and doors that we drew ourselves, see [below](#comparing-with-c3nav)                                                              |
-| Pack         | `scripts/pack.ts`          | `public/venue.json`: coordinates as centimetre differences; `public/status.json`: its version and the time of the last check                          |
-| Paths        | `scripts/paths.ts`         | `scripts/paths.json`: main paths for the directions, renewed by hand with `npm run paths`                                                             |
-| Path check   | `scripts/check-paths.ts`   | A list of paths that do not fit the map, without the known ones in `scripts/misfits.json`                                                             |
-| Icons        | `scripts/icons.ts`         | `src/map/icons.json`: only the symbols in use                                                                                                         |
-| App icon     | `scripts/app-icon.ts`      | `public/icon-*.png`: from `public/icon.svg`, renewed by hand with `npm run app-icon`                                                                  |
-| Link preview | `scripts/preview-image.ts` | `public/preview.png`: a picture of the map, renewed by hand with `npm run preview-image`                                                              |
-| Walls        | `scripts/walls.ts`         | `scripts/walls.geojson`: walls, unused buildings, doors and the floors of rooms, traced from c3nav's map images, renewed by hand with `npm run walls` |
-| Compare      | `tools/compare/`           | An internal page that shows differences to c3nav's images, see below                                                                                  |
-| Draw         | `src/`                     | GeoJSON sources in MapLibre, one level at a time                                                                                                      |
+| Step         | File                       | Result                                                                                                                                                    |
+| ------------ | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Download     | `scripts/fetch.ts`         | `map/c3nav/`: c3nav's data, one object per line. `scripts/c3nav.ts` converts the answers of the API                                                       |
+| Talks        | `scripts/talks.ts`         | `data/talks.json`: talks and sessions, from the [schedule](https://api.events.ccc.de/congress/2026/schedule.json)                                         |
+| Halls        | `scripts/halls.ts`         | `map/walls/halls.geojsonl`: outer walls of the halls and four neighbouring buildings from OpenStreetMap, renewed by hand with `npm run halls`             |
+| Corrections  | `scripts/map.ts`           | c3nav's data together with everything that people have written into `map/`, by the rules in `scripts/edits.ts`                                            |
+| Pack         | `scripts/pack.ts`          | `public/venue.json`: coordinates as centimetre differences; `public/status.json`: its version and the time of the last check                              |
+| Paths        | `scripts/paths.ts`         | `map/routes/collected.geojsonl`: main paths for the directions, renewed by hand with `npm run paths`                                                      |
+| Path check   | `scripts/check-paths.ts`   | A list of paths that do not fit the map, without the known ones in `map/routes/accepted.jsonl`                                                            |
+| Edit check   | `scripts/check-edits.ts`   | A list of corrections in `map/` whose objects c3nav has changed since                                                                                     |
+| Icons        | `scripts/icons.ts`         | `src/map/icons.json`: only the symbols in use                                                                                                             |
+| App icon     | `scripts/app-icon.ts`      | `public/icon-*.png`: from `public/icon.svg`, renewed by hand with `npm run app-icon`                                                                      |
+| Link preview | `scripts/preview-image.ts` | `public/preview.png`: a picture of the map, renewed by hand with `npm run preview-image`                                                                  |
+| Walls        | `scripts/walls.ts`         | `map/walls/traced.geojsonl`: walls, unused buildings, doors and the floors of rooms, traced from c3nav's map images, renewed by hand with `npm run walls` |
+| Compare      | `tools/compare/`           | An internal page that shows differences to c3nav's images, see below                                                                                      |
+| Draw         | `src/`                     | GeoJSON sources in MapLibre, one level at a time                                                                                                          |
 
 - **Format:** described in `src/venue/format.ts`. Raise its number after an incompatible change.
 - **Themes:** `src/map/themes.ts`. Every theme has a light and a dark scheme. A new entry in the list appears in the menu.
@@ -65,16 +66,17 @@ Offline use needs the production version: `npm run build && npx vite preview`.
 
 ## Code
 
-| Folder           | Content                                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `src/main.ts`    | The page: connects everything below                                                                              |
-| `src/ui/`        | What visitors use: search, cards of places, directions, pins, talks, sharing, the menu for colours               |
-| `src/map/`       | How the map looks: style, themes, patterns, shapes and labels as GeoJSON, camera                                 |
-| `src/routing/`   | Routes: the network of paths, and the way across open floors                                                     |
-| `src/venue/`     | The data: its format, geometry, loading and updating, offline use                                                |
-| `scripts/`       | Everything that runs before publishing: download, tracing, checks, packing. Also the files that are kept by hand |
-| `tools/compare/` | The internal page for comparing with c3nav and drawing                                                           |
-| `test/`          | Tests, run with `npm test`                                                                                       |
+| Folder           | Content                                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------------------- |
+| `src/main.ts`    | The page: connects everything below                                                                |
+| `src/ui/`        | What visitors use: search, cards of places, directions, pins, talks, sharing, the menu for colours |
+| `src/map/`       | How the map looks: style, themes, patterns, shapes and labels as GeoJSON, camera                   |
+| `src/routing/`   | Routes: the network of paths, and the way across open floors                                       |
+| `src/venue/`     | The data: its format, geometry, loading and updating, offline use                                  |
+| `map/`           | The data of the map, which everybody can correct and extend: [how it works](map/README.md)         |
+| `scripts/`       | Everything that runs before publishing: download, tracing, checks, packing                         |
+| `tools/compare/` | The internal page for comparing with c3nav and drawing                                             |
+| `test/`          | Tests, run with `npm test`                                                                         |
 
 The folders depend on each other in one direction only: `ui` can use `map`, `routing` and `venue`, but not the other way
 round.
@@ -106,14 +108,13 @@ page and the images are not published.
 c3nav's API gives guests only a rectangle for every room, and no walls or doors. `npm run walls` traces them from the same
 images: about 2,500 of them, with 6 cm per pixel. It asks for five per second, so it takes about nine minutes, or one
 if it has asked within the last hour. Buildings that are not used on a floor are traced, too. Where the images do
-not show them, their outlines from OpenStreetMap stay. Everything from this source is in `scripts/walls.geojson` and nowhere
-else. Without its features, the map falls back to the rectangles. c3nav has not been asked about this, see
+not show them, their outlines from OpenStreetMap stay. Everything from this source is in `map/walls/traced.geojsonl` and
+nowhere else. If that file is empty, the map falls back to the rectangles. c3nav has not been asked about this, see
 [ROADMAP.md](ROADMAP.md).
 
 The page can also draw what c3nav does not give to guests, after a look on site: closed rooms, walls and doors. While
-drawing, it only shows our own map. Every shape is saved at once in `scripts/edits.geojson`, which has to be committed.
-The map shows the shapes, and routes lead around them and through the doors. The file can also be edited by hand. Every
-shape needs the properties `kind` (`closed` for an area, `wall` or `door` for a line) and `level` (like `"0"` or `"Z"`).
+drawing, it only shows our own map. Every shape is saved at once in `map/walls/edits.geojsonl`, which has to be committed.
+The map shows the shapes, and routes lead around them and through the doors.
 
 ## On the home screen
 
@@ -129,12 +130,14 @@ last time, not the time of its last change.
 
 `.github/workflows/deploy.yml` publishes the site on GitHub Pages after every push to `main` and once an hour, with
 the newest map and talks. In the settings of the repository, the source of GitHub Pages has to be
-"GitHub Actions", and the custom domain is `40c3.c3map.de`. GitHub pauses the hourly runs if a public repository has no activity for 60 days.
+"GitHub Actions", and the custom domain is `40c3.c3map.de`. If c3nav has changed its map, the hourly run commits the new
+data in `map/c3nav/`, so its history shows what was changed and when. `npm run data` changes the same files on your
+computer. If `git pull` complains about them, `git checkout map/c3nav` discards your copy. GitHub pauses the hourly runs if a public repository has no activity for 60 days.
 
 ## Limits
 
 - **Walls can be outdated.** The hourly update does not renew walls, doors and the shapes of rooms. This needs
-  `npm run data`, `npm run walls` and `npm run pack`. If c3nav has changed its map since the last time, the update opens
+  `npm run walls`. If c3nav has changed its map since the last time, the update opens
   an issue. New rooms are rectangles until then, and so are all rooms on level Z, which has no images.
 - **Routes can be outdated or wrong.** If c3nav closes or opens a path, this map only knows it after `npm run paths`. A
   way through a hall can also lead past something that is not on the map. Every route therefore has a link to the same
@@ -150,9 +153,9 @@ the newest map and talks. In the settings of the repository, the source of GitHu
 
 ## Licence and credits
 
-The code is under the [MIT licence](LICENSE). It does not cover the map data (including `scripts/halls.json` and `scripts/paths.json`) and the icons:
+The code is under the [MIT licence](LICENSE). It does not cover the map data in `map/` and the icons:
 
-Venue data and paths: c3nav. Schedule: Chaos Computer Club. Street map and hall outlines: © OpenStreetMap contributors (ODbL). Tiles, fonts and base style:
+Venue data and paths: c3nav, with our own corrections. Schedule: Chaos Computer Club. Street map and hall outlines: © OpenStreetMap contributors (ODbL). Tiles, fonts and base style:
 VersaTiles. Icons: Material Symbols by Google (Apache 2.0).
 
 The c3nav maintainers do not accept contributions made with generative AI. This project was written with it, so do not

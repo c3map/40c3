@@ -1,39 +1,30 @@
-/** Turns the downloaded API responses in data/ into one compact file for the browser. */
+/**
+ * Turns the map in map/ and the talks into one compact file for the browser. With --without-edits, our own additions and
+ * corrections are left out, so that everything is like in c3nav's images. With --strict, it fails if one of them does not
+ * fit c3nav's data.
+ */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { encodePath, LIGHT, type Category, type Location, type Paths, type Point, type Shape, type Status, type Tier, type Venue } from '../src/venue/format.ts';
 import { inside } from '../src/venue/geometry.ts';
 import { readBuildings, type Building } from './buildings.ts';
-import { checkEdits } from './edits.ts';
-import type { Network } from './network.ts';
-import { roomBelow } from './openings.ts';
-import { exactInverse, fitProjection } from './projection.ts';
+import type { Group, Level } from './c3nav.ts';
+import { readMap, type Item, type Place } from './map.ts';
+import { networkOf } from './network.ts';
+import { middleOf, polygonsOfShape, roomAt, roomBelow } from './openings.ts';
+import { fitProjection } from './projection.ts';
 import { placeFinder } from './rooms.ts';
 import type { Session } from './schedule.ts';
 import { grow, paint, polygonsOf, type Mask } from './vectorize.ts';
 
-const parse = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
-const read = (name: string) => parse(`../data/${name}.json`);
-
-const meta = read('meta');
-const settings = read('settings');
-const spaces: any[] = read('spaces');
-const areas: any[] = read('areas');
-const pois: any[] = read('pois');
-const levels: any[] = read('levels');
-const footprints: Record<string, any> = read('footprints');
-const groups = new Map<number, any>(read('locationgroups').map((g: any) => [g.id, g]));
-const categories = new Map<number, any>(read('locationgroupcategories').map((c: any) => [c.id, c]));
-const labelSettings: any[] = read('labelsettings');
-const details = new Map<number, any>(read('locations').map((l: any) => [l.id, l]));
-const levelOfSpace = new Map<number, number>(spaces.map((s) => [s.id, s.level]));
-
-const levelOf = (item: any): number => {
-	const level = item.level ?? levelOfSpace.get(item.space);
-	if (level === undefined) throw new Error(`No level for ${JSON.stringify(item).slice(0, 100)}`);
-	return level;
-};
+const map = readMap({ withEdits: !process.argv.includes('--without-edits') });
+const { info, levels, problems } = map;
+const groups = new Map(map.groups.map((g) => [g.id, g]));
+const categories = new Map(map.categories.map((c) => [c.id, c]));
+const roomsById = new Map(map.rooms.map((r) => [r.id, r]));
+/** The floor that a level between two floors belongs to. */
+const floorOf = (level: number) => levels.find((l) => l.id === level)?.on_top_of ?? level;
 
 const GROUP_CATEGORIES: Record<string, Category> = {
 	'Helpdesk': 'help',
@@ -61,43 +52,26 @@ const GROUP_CATEGORIES: Record<string, Category> = {
 	'Escalator': 'transit',
 	'Quiet Room': 'quiet',
 };
-const groupCategory = (group: any) => GROUP_CATEGORIES[(group?.titles.en ?? '').trim()];
+const groupCategory = (group?: Group) => GROUP_CATEGORIES[(group?.name ?? '').trim()];
+
+const priorityOf = (group: Group) => [categories.get(group.category)?.priority ?? 0, group.hierarchy, group.priority];
+/** Its groups, the most important one first. */
+const groupsOf = (item: { groups?: number[] }) =>
+	(item.groups ?? []).flatMap((id) => groups.get(id) ?? [])
+		.sort((a, b) => priorityOf(b).map((v, i) => v - priorityOf(a)[i]).find((v) => v) ?? 0);
 
 /** The category of the most important group that has one. */
-function categoryOf(item: any): Category | undefined {
-	const group = (item.groups as number[])
-		.map((id) => groups.get(id))
-		.filter(groupCategory)
-		.sort(
-			(a, b) =>
-				categories.get(b.category).priority - categories.get(a.category).priority ||
-				b.hierarchy - a.hierarchy ||
-				b.priority - a.priority,
-		)[0];
-	return groupCategory(group);
-}
+const categoryOf = (item: { groups?: number[] }) => groupCategory(groupsOf(item).find(groupCategory));
 
-/** The colour that c3nav gives it: from the most important of its groups that has one. */
-function colorOf(item: any): string | undefined {
-	const order = (g: any) => [categories.get(g.category).priority, g.hierarchy, g.priority];
-	const [group] = (item.groups as number[])
-		.map((id) => groups.get(id))
-		// Leaves out a group that is almost transparent.
-		.filter((g) => /^#[0-9a-f]{6}$/i.test(g?.color ?? ''))
-		.sort((a, b) => order(b).map((v, i) => v - order(a)[i]).find((v) => v) ?? 0);
-	return group?.color.toLowerCase();
-}
+/** The colour that c3nav gives it: from the most important of its groups that has one. It leaves out a group that is almost transparent. */
+const colorOf = (item: { groups?: number[] }) => groupsOf(item).find((g) => /^#[0-9a-f]{6}$/i.test(g.color ?? ''))?.color!.toLowerCase();
 
 /** Combines our categories with the label settings that c3nav's editors chose. */
-function tierOf(item: any, category?: Category): Tier {
-	const chosen = item.effective_label_settings;
-	const settings = labelSettings.find(
-		(s) => s.min_zoom === chosen?.min_zoom && s.max_zoom === chosen?.max_zoom && s.font_size === chosen?.font_size,
-	);
+function tierOf(style?: number, category?: Category): Tier {
 	if (category === 'stage') return 'stage';
 	if (category === 'toilet') return 'toilet';
 	if (category === 'medical' || category === 'food' || category === 'social') return 'major';
-	switch (settings?.title) {
+	switch (map.labelStyles.find((s) => s.id === style)?.name) {
 		case 'Just rough overiew': // sic
 			return category ? 'major' : 'hall';
 		case 'Assembly Habitats':
@@ -115,45 +89,46 @@ function tierOf(item: any, category?: Category): Tier {
 
 const toCm = (x: number, y: number): Point => [Math.round(x * 100), Math.round(y * 100)];
 
-function location(item: any, type: Location['type']): Location {
-	const detail = details.get(item.id);
-	const en = item.titles.en ?? item.title;
-	const de = item.titles.de;
-	const category = categoryOf(item);
-	let point: Point | undefined;
-	if (item.geometry?.type === 'Point') point = toCm(item.geometry.coordinates[0], item.geometry.coordinates[1]);
-	else if (detail?.point) point = toCm(detail.point[1], detail.point[2]);
+function location(item: Place | Level, type: Location['type']): Location {
+	const { id, name, name_de, slug, icon, keywords, searchable } = item;
+	const place = 'groups' in item ? item : undefined;
+	const category = place && categoryOf(place);
+	const itsGroups = groupsOf(place ?? {});
+	const [x, y] = place?.geometry.type === 'Point' ? place.geometry.coordinates
+		: place?.label_at ?? (place?.isDrawn ? middleOf(polygonsOfShape(place.geometry)) : []);
 
 	// Undefined properties disappear in JSON.stringify.
 	return {
-		id: item.id,
+		id,
 		type,
-		level: type === 'level' ? item.id : levelOf(item),
-		en,
-		de: de && de !== en ? de : undefined,
-		subtitle: detail?.subtitle ?? item.subtitle ?? undefined,
-		slug: item.slug ?? undefined,
-		icon: item.effective_icon ?? undefined,
+		level: place?.level ?? id,
+		en: name,
+		de: name_de,
+		subtitle: item.subtitle ?? (place && describe(place)),
+		slug,
+		icon: icon ?? itsGroups.find((g) => g.icon)?.icon,
 		category,
-		color: colorOf(item),
-		label: item.label_override && item.label_override !== en ? item.label_override : undefined,
-		tier: tierOf(item, category),
-		point,
-		room: item.space ?? undefined,
-		search: item.add_search && item.add_search !== de ? item.add_search : undefined,
-		hidden: item.can_search && detail ? undefined : true,
-		outside: item.outside || undefined,
+		color: place && colorOf(place),
+		label: place?.label,
+		tier: tierOf(place?.label_style ?? itsGroups.find((g) => g.label_style)?.label_style, category),
+		point: x === undefined ? undefined : toCm(x, y),
+		room: place?.room,
+		search: keywords,
+		hidden: searchable === false ? true : undefined,
+		outside: place?.outside,
 	};
 }
 
-function shapes(items: any[], locationId: (item: any) => number = () => 0): Shape[] {
+/** For our own places, in the same way as c3nav does it: what it is, and where. */
+const describe = (place: Place) =>
+	[groupsOf(place)[0]?.name, roomsById.get(place.room!)?.name, levels.find((l) => l.id === place.level)?.name].filter(Boolean).join(', ');
+
+function shapes<T extends Pick<Item, 'level' | 'geometry'>>(items: T[], locationId: (item: T) => number = () => 0): Shape[] {
 	const result: Shape[] = [];
 	for (const item of items) {
-		const geometry = item.geometry;
-		if (!geometry) continue;
-		const level = levelOf(item);
+		const { level, geometry } = item;
 		const id = locationId(item);
-		const c = geometry.coordinates;
+		const c: any = geometry.coordinates;
 		if (geometry.type === 'Polygon') result.push([level, c.map((r: any) => encodePath(r, true)), id]);
 		else if (geometry.type === 'MultiPolygon')
 			for (const p of c) result.push([level, p.map((r: any) => encodePath(r, true)), id]);
@@ -164,9 +139,8 @@ function shapes(items: any[], locationId: (item: any) => number = () => 0): Shap
 }
 
 /** Shoelace formula; good enough for the drawing order. */
-function size(item: any): number {
-	const polygon = item.geometry?.type === 'MultiPolygon' ? item.geometry.coordinates[0] : item.geometry?.coordinates;
-	const ring: number[][] = polygon?.[0] ?? [];
+function size({ geometry }: Pick<Item, 'geometry'>): number {
+	const ring = polygonsOfShape(geometry)[0]?.[0] ?? [];
 	let sum = 0;
 	for (let i = 1; i < ring.length; i++) sum += ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1];
 	return Math.abs(sum / 2);
@@ -174,7 +148,7 @@ function size(item: any): number {
 
 /** The halls on the floors where the event uses a room in them, and everything else that stands there. */
 function buildings(): Required<Pick<Venue, 'halls' | 'closed' | 'neighbours'>> {
-	const all = readBuildings();
+	const all = readBuildings(map);
 	const ofKind = (kind: Building['kind'], traced: Traced[]) => [
 		// The outline from OpenStreetMap is only needed where c3nav's images show no building.
 		...all.filter((b) => b.kind === kind && (kind === 'hall' || !isTraced(b))).map(({ level, ring }): Shape => [level, [encodePath(ring, true)], 0]),
@@ -198,16 +172,10 @@ function isTraced({ level, ring }: Building): boolean {
 	return found > all / 2;
 }
 
-/** The shapes that were drawn by hand. */
+/** The walls that were drawn by hand. */
 function edits(): Venue['edits'] {
-	const toLocal = exactInverse(read('projection'));
 	const result: Venue['edits'] = { closed: [], wall: [], door: [] };
-	for (const { properties: { kind, level: label }, geometry } of checkEdits(parse('edits.geojson')).features) {
-		const level = levels.find((l) => !l.on_top_of && l.short_label === label);
-		if (!level) throw new Error(`scripts/edits.geojson: there is no floor "${label}".`);
-		const lines = geometry.type === 'Polygon' ? geometry.coordinates : [geometry.coordinates];
-		result[kind].push([level.id, lines.map((line) => encodePath(line.map(([lng, lat]) => toLocal(lng, lat)), kind === 'closed')), 0]);
-	}
+	for (const { kind, level, geometry } of map.walls) result[kind].push(...shapes([{ level, geometry }]));
 	return result;
 }
 
@@ -217,21 +185,10 @@ interface Traced {
 	id: number;
 	geometry: { type: 'Polygon'; coordinates: Point[][] };
 }
-const traced: Record<'solid' | 'door' | 'room' | 'closed' | 'neighbour', Traced[]> = { solid: [], door: [], room: [], closed: [], neighbour: [] };
-const seams: Shape[] = [];
-{
-	const toLocal = exactInverse(read('projection'));
-	for (const { properties: { kind, level: label, id = 0 }, geometry } of parse('walls.geojson').features) {
-		const level = levels.find((l) => !l.on_top_of && l.short_label === label);
-		if (!level) continue;
-		if (kind === 'seam') {
-			seams.push([level.id, [encodePath(geometry.coordinates.map(([lng, lat]: Point) => toLocal(lng, lat)), false)], 0]);
-			continue;
-		}
-		const coordinates = geometry.coordinates.map((ring: Point[]) => ring.map(([lng, lat]) => toLocal(lng, lat)));
-		traced[kind as keyof typeof traced].push({ level: level.id, id, geometry: { type: 'Polygon', coordinates } });
-	}
-}
+const tracedOf = (kind: string) => map.traced.filter((t) => t.kind === kind).map(({ level, room = 0, geometry }) => ({ level, id: room, geometry }) as Traced);
+const traced = {
+	solid: tracedOf('solid'), door: tracedOf('door'), room: tracedOf('room'), closed: tracedOf('closed'), neighbour: tracedOf('neighbour'), seam: tracedOf('seam'),
+};
 /** Some rooms have several parts. The largest one comes first. */
 const floors = new Map<number, { type: 'MultiPolygon'; coordinates: Point[][][] }>();
 for (const { id, geometry } of traced.room.sort((a, b) => size(b) - size(a))) {
@@ -241,10 +198,10 @@ for (const { id, geometry } of traced.room.sort((a, b) => size(b) - size(a))) {
 }
 
 /** Areas and openings end at the walls of their room. In c3nav's data, some reach into the rooms next to it. */
-function insideRoom(area: any, tolerance = 0.9, margin = 0): any {
-	const room = floors.get(area.space);
-	if (!room || !area.geometry) return area;
-	const polygons: Point[][][] = area.geometry.type === 'Polygon' ? [area.geometry.coordinates] : area.geometry.coordinates;
+function insideRoom<T extends Item>(area: T, tolerance = 0.9, margin = 0): T {
+	const room = floors.get(area.room!);
+	if (!room || area.isDrawn) return area;
+	const polygons = polygonsOfShape(area.geometry);
 	const points = polygons.flatMap((p) => p[0]);
 	const SCALE = 16; // pixels per metre
 	const [left, bottom] = [0, 1].map((k) => Math.min(...points.map((p) => p[k])) - 0.25);
@@ -265,10 +222,15 @@ function insideRoom(area: any, tolerance = 0.9, margin = 0): any {
 	return rest.length ? { ...area, geometry: { type: 'MultiPolygon', coordinates: rest } } : area;
 }
 
-/** The collected paths, without rooms that no longer exist. */
+/** The network of paths, without rooms that no longer exist. */
 function paths(): Paths {
-	const network: Network = parse('paths.json');
-	const nodes = network.nodes.filter(([, room]) => levelOfSpace.has(room));
+	const network = networkOf(map.paths, {
+		roomAt: (point, level) => roomAt(point, level, outlines, floorOf)?.id,
+		floorOf,
+		altitudeOf: (level) => levels.find((l) => l.id === level)?.altitude ?? 0,
+		problem: (text) => problems.push(text),
+	});
+	const nodes = network.nodes.filter(([, room]) => roomsById.has(room));
 	const index = new Map(nodes.map(([id], i) => [id, i]));
 	const edges = network.edges.filter(([a, b]) => index.has(a) && index.has(b));
 
@@ -278,9 +240,13 @@ function paths(): Paths {
 	};
 }
 
-const simplifiedRooms = spaces.some((s) => !s.geometry);
+const parse = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+const TALKS = '../data/talks.json';
+const CHECKED = '../data/checked.json';
+const exists = (path: string) => existsSync(new URL(path, import.meta.url));
 function talks(): Venue['talks'] {
-	const { fetchedAt, talks }: { fetchedAt: string; talks: Session[] } = read('talks');
+	if (!exists(TALKS)) console.warn('There are no talks, because "npm run talks" has not downloaded them yet.');
+	const { fetchedAt, talks }: { fetchedAt: string; talks: Session[] } = exists(TALKS) ? parse(TALKS) : { fetchedAt: info.fetchedAt, talks: [] };
 	const placeOf = placeFinder(locations);
 	const unknown = new Set(talks.map((t) => t.room).filter((room) => placeOf(room) === undefined));
 	if (unknown.size) console.warn(`${unknown.size} rooms of the schedule are not on the map, see scripts/rooms.ts: ${[...unknown].join(', ')}`);
@@ -293,13 +259,22 @@ function talks(): Venue['talks'] {
 	};
 }
 
-const rooms = spaces
+const rooms = map.rooms
 	// Without a known floor or a place on the map, only the rectangle is left. It would cover parts of other rooms, except
 	// for the stairs and escalators between two floors, which are rectangles.
-	.filter((s) => s.geometry || floors.has(s.id) || details.get(s.id)?.point || levels.find((l) => l.id === s.level)?.on_top_of)
-	.map((s) => ({ ...s, geometry: s.geometry ?? floors.get(s.id) ?? footprints[s.id] }))
+	.filter((r) => !r.simplified || r.isDrawn || floors.has(r.id) || r.label_at || floorOf(r.level) !== r.level)
+	.map((r): Place => ({ ...r, geometry: (r.simplified && !r.isDrawn && floors.get(r.id)) || r.geometry }))
 	// Large rooms first, so that they do not cover the small ones.
-	.sort((a, b) => Number(b.outside) - Number(a.outside) || size(b) - size(a));
+	.sort((a, b) => Number(b.outside ?? false) - Number(a.outside ?? false) || size(b) - size(a));
+const outlines = rooms.map((r) => ({ id: r.id, level: r.level, polygons: polygonsOfShape(r.geometry) }));
+
+/** In which room something is that we have added or moved. */
+function withRoom<T extends Item>(item: T): T {
+	if (!item.hasMoved) return item;
+	const point = item.geometry.type === 'Point' ? item.geometry.coordinates as Point : middleOf(polygonsOfShape(item.geometry));
+	return { ...item, room: roomAt(point, item.level, outlines, floorOf)?.id ?? item.room };
+}
+const areas = map.areas.map(withRoom);
 
 /** Square metres. Elevators, escalators and stairs are smaller. */
 const SMALL = 100;
@@ -307,72 +282,68 @@ const SMALL = 100;
  * Elevators, escalators and stairs stand on a "column" of the room around them. c3nav draws them on top of it, so that one
  * never sees it.
  */
-function isHidden(column: any): boolean {
-	const own = spaces.find((s) => s.id === column.space);
-	const floorOf = (level: number) => levels.find((l) => l.id === level)?.on_top_of ?? level;
-	const ring: Point[] = column.geometry.coordinates[0];
+function isHidden(column: Item): boolean {
+	if (column.isDrawn) return false;
+	const ring = polygonsOfShape(column.geometry)[0][0];
 	const middle = [0, 1].map((k) => ring.slice(1).reduce((sum, p) => sum + p[k], 0) / (ring.length - 1)) as Point;
 	return rooms.some((r) => {
-		if (r.id === own.id || floorOf(r.level) !== floorOf(own.level) || size({ geometry: footprints[r.id] ?? r.geometry }) > SMALL) return false;
-		const parts: Point[][][] = r.geometry.type === 'Polygon' ? [r.geometry.coordinates] : r.geometry.coordinates;
-		return parts.some(([outline]) => inside(middle, outline));
+		// The size of the rectangle, because the traced floor can be cut off by walls.
+		if (r.id === column.room || floorOf(r.level) !== floorOf(column.level) || size(roomsById.get(r.id)!) > SMALL) return false;
+		return polygonsOfShape(r.geometry).some(([outline]) => inside(middle, outline));
 	});
 }
 
-const [[x0, y0], [x1, y1]] = settings.initial_bounds;
-const own = (item: any) => item.id;
+const [[x0, y0], [x1, y1]] = info.bounds;
+const own = (item: { id: number | string }) => item.id as number;
 
-const polygonsOfShape = (geometry: any): Point[][][] => (geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates);
-const openings = read('holes').map((h: any) => ({ room: h.space, polygons: polygonsOfShape(h.geometry) }));
-const outlines = rooms.map((r) => ({ id: r.id, level: r.level, polygons: polygonsOfShape(r.geometry) }));
-const mainLevels: number[] = levels.filter((l) => !l.on_top_of).sort((a, b) => a.base_altitude - b.base_altitude).map((l) => l.id);
+const openings = map.openings.map(withRoom);
+const openOutlines = openings.map((o) => ({ room: o.room!, polygons: polygonsOfShape(o.geometry) }));
+const mainLevels = levels.filter((l) => !l.on_top_of).sort((a, b) => a.altitude - b.altitude).map((l) => l.id);
 /** A point of interest. Some are over an opening in c3nav, where nobody can stand, so they move to the floor below. */
-function pointOfInterest(poi: any): Location {
-	const room = outlines.find((r) => r.id === poi.space);
-	const below = room && roomBelow(poi.geometry.coordinates, room, openings, outlines, mainLevels);
+function pointOfInterest(place: Place): Location {
+	const poi = withRoom(place);
+	const room = outlines.find((r) => r.id === poi.room);
+	const below = room && roomBelow(poi.geometry.coordinates as Point, room, openOutlines, outlines, mainLevels);
 	if (!below) return location(poi, 'poi');
-	const nameOf = ({ id, level }: { id: number; level: number }) => `${spaces.find((s) => s.id === id).title}, ${levels.find((l) => l.id === level).title}`;
-	const moved = location({ ...poi, space: below.id }, 'poi');
+	const nameOf = ({ id, level }: { id: number; level: number }) => `${roomsById.get(id)!.name}, ${levels.find((l) => l.id === level)!.name}`;
+	const moved = location({ ...poi, room: below.id, level: below.level }, 'poi');
 	console.log(`${moved.en} is over an opening in ${nameOf(room)}, moved to ${nameOf(below)}.`);
 	return { ...moved, subtitle: moved.subtitle?.replace(nameOf(room), nameOf(below)) };
 }
 
 const locations: Location[] = [
-	...levels.filter((l) => !l.on_top_of).map((l) => location({ ...l, level: l.id }, 'level')),
-	...spaces.map((s) => location(s, 'space')),
+	...levels.filter((l) => !l.on_top_of).map((l) => location(l, 'level')),
+	...map.rooms.map((r) => location(r, 'space')),
 	...areas.map((a) => location(a, 'area')),
-	...pois.map(pointOfInterest),
+	...map.places.map(pointOfInterest),
 ];
 
 const venue: Venue = {
 	format: 3,
-	mapUpdate: meta.mapUpdate,
-	fetchedAt: meta.fetchedAt,
-	simplifiedRooms,
-	projection: fitProjection(read('projection'), [Math.round((x0 + x1) / 2), Math.round((y0 + y1) / 2)]),
-	initialBounds: settings.initial_bounds,
-	initialLevel: settings.initial_level,
+	mapUpdate: info.mapUpdate,
+	fetchedAt: info.fetchedAt,
+	simplifiedRooms: map.rooms.some((r) => r.simplified),
+	projection: fitProjection(info.projection, [Math.round((x0 + x1) / 2), Math.round((y0 + y1) / 2)]),
+	initialBounds: info.bounds,
+	initialLevel: info.initialLevel,
 	levels: levels
-		.sort((a, b) => a.base_altitude - b.base_altitude)
-		.map((l) => ({ id: l.id, label: l.short_label, title: l.title, index: l.level_index, parent: l.on_top_of ?? undefined })),
+		.toSorted((a, b) => a.altitude - b.altitude)
+		.map((l) => ({ id: l.id, label: l.label, title: l.name, index: l.index, parent: l.on_top_of })),
 	locations,
 	...buildings(),
-	seams,
+	seams: shapes(traced.seam),
 	edits: edits(),
 	walls: shapes(traced.solid),
 	doors: shapes(traced.door),
 	rooms: shapes(rooms, own),
 	areas: shapes(areas.map((a) => insideRoom(a)).sort((a, b) => size(b) - size(a)), own),
 	// Escalators have a colour of their own, also where they are steep.
-	ramps: shapes(read('ramps').filter((r: any) => !colorOf(spaces.find((s) => s.id === r.space)))),
+	ramps: shapes(map.ramps.filter((r) => !colorOf(roomsById.get(r.room!) ?? {}))),
 	// With a margin and few corners, because walls and other rooms cover their edges, and the page starts faster.
-	holes: shapes(read('holes').map((h: any) => insideRoom(h, 8, 6)), (h) => h.space),
-	columns: shapes(read('columns').filter((c: any) => !isHidden(c))),
-	obstacles: shapes([
-		...read('obstacles'),
-		...read('lineobstacles').map((o: any) => ({ ...o, geometry: o.buffered_geometry })),
-	], (o) => (o.color === '#cccccc' ? LIGHT : 0)),
-	stairs: shapes(read('stairs')),
+	holes: shapes(openings.map((o) => insideRoom(o, 8, 6)), (o) => o.room ?? 0),
+	columns: shapes(map.columns.filter((c) => !isHidden(c))),
+	obstacles: shapes(map.furniture, (o) => (o.color === '#cccccc' ? LIGHT : 0)),
+	stairs: shapes(map.stairs),
 	paths: paths(),
 	talks: talks(),
 };
@@ -381,10 +352,13 @@ const version = createHash('sha256').update(JSON.stringify(venue)).digest('hex')
 const json = JSON.stringify({ version, ...venue });
 mkdirSync(new URL('../public/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../public/venue.json', import.meta.url), json);
-const status: Status = { version, checkedAt: meta.checkedAt ?? meta.fetchedAt };
+const checked = exists(CHECKED) ? parse(CHECKED) : undefined;
+const status: Status = { version, checkedAt: checked?.mapUpdate === info.mapUpdate ? checked.checkedAt : info.fetchedAt };
 writeFileSync(new URL('../public/status.json', import.meta.url), JSON.stringify(status));
+for (const text of new Set(problems)) console.warn(text);
 console.log(`${venue.paths.points.length} points and ${venue.paths.links.length} connections for routes, ${venue.talks.list.length} talks`);
 const kb = (n: number) => `${(n / 1000).toFixed(0)} KB`;
 console.log(
 	`public/venue.json: ${kb(json.length)}, gzip ${kb(gzipSync(json).length)}, brotli ${kb(brotliCompressSync(json).length)}`,
 );
+if (process.argv.includes('--strict') && problems.length) process.exitCode = 1;

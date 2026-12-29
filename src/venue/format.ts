@@ -84,9 +84,12 @@ export interface Talk {
 	hub?: true;
 }
 
-/** What we draw ourselves, see scripts/edits.ts. A closed room is an area, the others are lines. */
+/** Walls that we draw ourselves, see map/README.md. A closed room is an area, the others are lines. */
 export const EDIT_KINDS = ['closed', 'wall', 'door'] as const;
 export type EditKind = (typeof EDIT_KINDS)[number];
+
+/** Places that we add ourselves have ids from here on. c3nav does not know them, and its own ids are far below. */
+export const OWN_IDS = 1_000_000;
 
 /** Instead of the id of a location: furniture that c3nav shows in a lighter colour. */
 export const LIGHT = -1;
@@ -125,9 +128,9 @@ export interface Venue {
 	neighbours?: Shape[];
 	/** Lines where these buildings touch each other or the walls of a hall. */
 	seams?: Shape[];
-	/** Our own additions, from scripts/edits.geojson. Missing in data of older versions. */
+	/** Our own additions, from map/walls/. Missing in data of older versions. */
 	edits?: Record<EditKind, Shape[]>;
-	/** Walls and closed parts, from scripts/walls.geojson. They can have holes. Missing in data of older versions. */
+	/** Walls and closed parts, from map/walls/traced.geojsonl. They can have holes. Missing in data of older versions. */
 	walls?: Shape[];
 	/** The gaps between the walls, as areas. */
 	doors?: Shape[];

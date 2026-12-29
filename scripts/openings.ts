@@ -1,9 +1,13 @@
-/** Finds the floor on which a place really is, if c3nav lists it on a floor that has only an opening there. */
+/**
+ * Finds the room in which something is, also the floor on which a place really is, if c3nav lists it on a floor that has
+ * only an opening there.
+ */
 import type { Point } from '../src/venue/format.ts';
-import { inside } from '../src/venue/geometry.ts';
+import { inside, nearestOn } from '../src/venue/geometry.ts';
+import type { Geometry } from './lines.ts';
 
 /** Every polygon is an outline, followed by its holes, in metres. */
-type Polygons = Point[][][];
+export type Polygons = Point[][][];
 export interface Opening {
 	/** The id of the room that it is in. */
 	room: number;
@@ -17,6 +21,32 @@ export interface Room {
 
 const contains = (polygons: Polygons, p: Point) =>
 	polygons.some(([outline, ...holes]) => inside(p, outline) && !holes.some((hole) => inside(p, hole)));
+
+export const polygonsOfShape = ({ type, coordinates }: Geometry) => (type === 'MultiPolygon' ? coordinates : type === 'Polygon' ? [coordinates] : []) as Polygons;
+
+/** The room at this point. `rooms` are sorted like on the map, where later ones cover others. */
+export function roomAt(point: Point, level: number, rooms: Room[], floorOf: (level: number) => number): Room | undefined {
+	return rooms.findLast((r) => r.level === level && contains(r.polygons, point))
+		?? rooms.findLast((r) => floorOf(r.level) === floorOf(level) && contains(r.polygons, point));
+}
+
+/** A good position for a label: the point inside with the most space around it. */
+export function middleOf(polygons: Polygons): Point {
+	const STEPS = 24;
+	const points = polygons.flatMap(([outline]) => outline);
+	const [[left, right], [bottom, top]] = [0, 1].map((k) => [Math.min(...points.map((p) => p[k])), Math.max(...points.map((p) => p[k]))]);
+	let best = { point: points[0], space: -1 };
+	for (let i = 1; i < STEPS; i++) {
+		for (let j = 1; j < STEPS; j++) {
+			const point: Point = [left + ((right - left) * i) / STEPS, bottom + ((top - bottom) * j) / STEPS];
+			if (!contains(polygons, point)) continue;
+			const space = Math.min(...polygons.flat().map((ring) => nearestOn(ring, point).distance));
+			// Not by tiny differences, so that the middle wins in shapes that are the same on both sides.
+			if (space > best.space + 1e-6) best = { point, space };
+		}
+	}
+	return best.point;
+}
 
 /**
  * The room on the nearest floor below that has a floor at this point. Nothing if the place is not over an opening, or if

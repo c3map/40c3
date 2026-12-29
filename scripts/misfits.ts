@@ -68,7 +68,7 @@ export function findMisfits(network: Network, rooms: Map<number, Room>, obstacle
 	return result;
 }
 
-/** A misfit that somebody has looked at and that does no harm, from scripts/misfits.json. */
+/** A misfit that somebody has looked at and that does no harm, from map/routes/accepted.jsonl. */
 export type Known = Pick<Misfit, 'path' | 'kind' | 'size'> & { note?: string };
 
 /** Metres by which a known misfit can grow until it has to be looked at again. */

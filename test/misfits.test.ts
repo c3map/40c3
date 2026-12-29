@@ -13,7 +13,6 @@ const gallery: Room = { level: ABOVE, name: 'Gallery', outline: box(0, 0, 40, 20
 const rooms = new Map([[10, hall], [11, lobby], [12, gallery]]);
 /** Through the hall, through the door at its edge into the lobby, and up the stairs to the gallery. */
 const network: Network = {
-	mapUpdate: 'a',
 	nodes: [[1, 10, 5, 10, 0], [2, 10, 40.4, 10, 0], [3, 11, 50, 10, 0], [4, 10, 5, 2, 0], [5, 12, 15, 2, 4]],
 	edges: [[1, 2, 0], [2, 3, 0], [1, 4, 0], [4, 5, 1]],
 };

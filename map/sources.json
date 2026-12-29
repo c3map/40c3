@@ -1,0 +1,13 @@
+{
+	"walls/traced.geojsonl": {
+		"source": "Traced from the public map images of https://40c3.c3nav.de/, not from its API, with \"npm run walls\"",
+		"mapUpdate": "bj3_tqrk2e"
+	},
+	"walls/halls.geojsonl": {
+		"source": "© OpenStreetMap contributors (ODbL), with \"npm run halls\""
+	},
+	"routes/collected.geojsonl": {
+		"source": "Answers of the public route search of https://40c3.c3nav.de/, with \"npm run paths\"",
+		"mapUpdate": "bj3_tqrk2e"
+	}
+}

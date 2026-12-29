@@ -8,9 +8,10 @@ which `scripts/paths.ts` could collect with c3nav's route options.
 ## Inner walls and doors
 
 They are traced from c3nav's public map images (`npm run walls`), because its API does not give their shapes to guests.
-**c3nav has not agreed to this yet.** If they do not want it, emptying the list of features in `scripts/walls.geojson`
-is enough to remove everything. With a key for the base map data in `C3NAV_API_KEY`, `npm run data` would use the real
-outlines of the rooms instead.
+**c3nav has not agreed to this yet**, and also not to the copy of its public data in `map/c3nav/`. If they do not want the
+walls, emptying `map/walls/traced.geojsonl` is enough to remove everything. With a key for the base map data in
+`C3NAV_API_KEY`, `npm run data` would use the real outlines of the rooms instead. Such data stays in `data/c3nav/`, which is
+not part of the repository.
 
 What someone has seen on site can be drawn with `npm run compare`.
 

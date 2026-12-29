@@ -1,13 +1,14 @@
-/** The drawing mode of the comparison page. It saves our own shapes in scripts/edits.geojson. */
+/** The drawing mode of the comparison page. It saves our own shapes in map/walls/edits.geojsonl. */
 import type { Feature } from 'geojson';
 import type { GeoJSONSource, Map as MapLibre, MapMouseEvent } from 'maplibre-gl';
-import { checkEdits, type Edit } from '../../scripts/edits.ts';
+import { checkWall, type Edit } from '../../scripts/edits.ts';
+import { parseLines } from '../../scripts/lines.ts';
 import { element } from '../../src/ui/dom.ts';
 import { project, unproject, type EditKind, type Point, type Projection } from '../../src/venue/format.ts';
 import { collection } from '../../src/map/geo.ts';
 import { lastDirection, snap, square } from './snap.ts';
 
-const FILE = '/scripts/edits.geojson';
+const FILE = '/map/walls/edits.geojsonl';
 const COLOR = '#e0007f';
 /** Pixels in which a corner snaps to our other shapes, or to an earlier corner to finish the drawing. */
 const REACH = 9;
@@ -43,7 +44,7 @@ export async function createDrawing(o: DrawingOptions) {
 	const { map, projection } = o;
 	const response = await fetch(FILE, { cache: 'no-store' });
 	if (!response.ok) throw new Error(`${FILE} is missing.`);
-	let edits = checkEdits(await response.json()).features;
+	let edits = parseLines(await response.text(), FILE, checkWall);
 	let saved = edits;
 	const history: Edit[][] = [];
 	let tool: EditKind | undefined;
@@ -76,11 +77,11 @@ export async function createDrawing(o: DrawingOptions) {
 		const after = edits;
 		o.status.textContent = 'Saving…';
 		saving = saving.then(async () => {
-			const body = JSON.stringify({ before: collection(saved as Feature[]), after: collection(after as Feature[]) });
+			const body = JSON.stringify({ before: saved, after });
 			const answer = await fetch(FILE, { method: 'PUT', body });
 			if (!answer.ok) throw new Error(await answer.text());
 			saved = after;
-			if (edits === after) o.status.textContent = 'Saved in scripts/edits.geojson.';
+			if (edits === after) o.status.textContent = `Saved in ${FILE.slice(1)}.`;
 		}).catch((error) => {
 			o.status.textContent = `Not saved: ${error.message}`;
 		});
@@ -112,7 +113,7 @@ export async function createDrawing(o: DrawingOptions) {
 				? { type: 'Polygon', coordinates: [[...points, points[0]]] }
 				: { type: 'LineString', coordinates: points };
 			const edit = { type: 'Feature', properties: { kind: tool, level: o.floor() }, geometry };
-			change([...edits, ...checkEdits({ type: 'FeatureCollection', features: [edit] }).features]);
+			change([...edits, checkWall(edit)]);
 		}
 		cancel();
 	}

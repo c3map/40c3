@@ -98,7 +98,7 @@ test('stops survive in links', () => {
 const item = (id: number | null, x: number, y: number, more = {}): RouteAnswer['items'][number] => ({ id, coordinates: [x, y, 0], ...more });
 
 test('collected routes become one network', () => {
-	const network = joinRoutes('key', [
+	const network = joinRoutes([
 		{ items: [item(null, 9, 9, { space: { id: 7 } }), item(2, 0, 0), item(1, 10, 0), item(3, 20, 0, { waytype: { id: 2 }, space: { id: 8 } })] },
 		{ items: [item(1, 10, 0, { space: { id: 7 } }), item(2, 0, 0)] },
 	]);

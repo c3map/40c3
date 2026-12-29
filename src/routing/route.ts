@@ -1,5 +1,5 @@
 /** Calculates routes in the browser, so that they also work offline. */
-import { decodePath, WAYS, type Location, type Point, type Venue, type Way } from '../venue/format.ts';
+import { decodePath, OWN_IDS, WAYS, type Location, type Point, type Venue, type Way } from '../venue/format.ts';
 import { inside, nearestOn } from '../venue/geometry.ts';
 import { mainLevel, surroundings } from '../venue/places.ts';
 import { createFloor, type Floor, type Target, type Walk } from './floor.ts';
@@ -59,10 +59,14 @@ export function stopAtLocation(venue: Venue, location: Location): Stop {
 		shapes: outlines.length ? outlines : point ? [[point]] : [],
 		room: location.type === 'space' ? location.id : location.room,
 		key: String(location.id),
-		official: encodeURIComponent(location.slug ?? location.id),
+		// c3nav does not know the places that we have added.
+		official: location.id >= OWN_IDS && point ? positionInC3nav(venue, mainLevel(venue, location.level), point) : encodeURIComponent(location.slug ?? location.id),
 		location,
 	};
 }
+
+const positionInC3nav = (venue: Venue, level: number, [x, y]: Point) =>
+	`c:${venue.levels.find((l) => l.id === level)?.index}:${x.toFixed(1)}:${y.toFixed(1)}`;
 
 export function stopAtPoint(venue: Venue, level: number, [x, y]: Point): Stop {
 	const { near, room } = surroundings(venue, level, [x, y]);
@@ -73,7 +77,7 @@ export function stopAtPoint(venue: Venue, level: number, [x, y]: Point): Stop {
 		level,
 		shapes: [[[x, y]]],
 		key: `${level}:${position}`,
-		official: `c:${venue.levels.find((l) => l.id === level)?.index}:${position}`,
+		official: positionInC3nav(venue, level, [x, y]),
 	};
 }
 

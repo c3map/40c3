@@ -8,9 +8,11 @@ import type { IncomingMessage } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import type { Plugin } from 'vite';
-import { checkEdits, formatEdits } from '../../scripts/edits.ts';
+import { checkWall } from '../../scripts/edits.ts';
+import { formatLines, parseLines } from '../../scripts/lines.ts';
 
-const FILE = new URL('../../scripts/edits.geojson', import.meta.url);
+const NAME = 'map/walls/edits.geojsonl';
+const FILE = new URL(`../../${NAME}`, import.meta.url);
 const PACK = fileURLToPath(new URL('../../scripts/pack.ts', import.meta.url));
 const MAX_SIZE = 5e6;
 
@@ -31,10 +33,10 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
 
 /** `before` is what the page has loaded, so that it does not overwrite changes made elsewhere. */
 async function save(text: string): Promise<void> {
-	const { before, after } = JSON.parse(text);
-	const current = checkEdits(JSON.parse(await readFile(FILE, 'utf8')));
-	if (formatEdits(current) !== formatEdits(checkEdits(before))) throw new Error('The file has been changed elsewhere. Reload the page.');
-	await writeFile(FILE, formatEdits(checkEdits(after)));
+	const { before, after } = JSON.parse(text) as Record<'before' | 'after', unknown[]>;
+	const current = parseLines(await readFile(FILE, 'utf8'), NAME, checkWall);
+	if (formatLines(current) !== formatLines(before.map(checkWall))) throw new Error('The file has been changed elsewhere. Reload the page.');
+	await writeFile(FILE, formatLines(after.map(checkWall)));
 	// So that the normal map shows the shapes as well.
 	await promisify(execFile)(process.execPath, [PACK]);
 }
@@ -45,7 +47,7 @@ export function saveEdits(): Plugin {
 		name: 'save-edits',
 		apply: 'serve',
 		configureServer(server) {
-			server.middlewares.use('/scripts/edits.geojson', (request, response, next) => {
+			server.middlewares.use(`/${NAME}`, (request, response, next) => {
 				if (request.method !== 'PUT') return next();
 				const answer = (status: number, text: string) => {
 					response.statusCode = status;

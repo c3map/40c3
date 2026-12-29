@@ -1,0 +1,10 @@
+{"id":2,"label":"0","name":"Level 0","name_de":"EG","subtitle":"Level","slug":"l-0","icon":"layers","index":"0","altitude":0}
+{"id":213,"label":"Z","name":"Level Z","name_de":"ZG","subtitle":"Level","slug":"level-z","icon":"layers","index":"0.5","altitude":3.5}
+{"id":214,"label":"1","name":"Level 1","name_de":"1. OG","subtitle":"Level","slug":"l-1","icon":"layers","index":"1","altitude":7}
+{"id":215,"label":"2","name":"Level 2","name_de":"2. OG","subtitle":"Level","slug":"l-2","icon":"layers","index":"2","altitude":10}
+{"id":216,"label":"3","name":"Level 3","name_de":"3. OG","subtitle":"Level","slug":"l-3","icon":"layers","index":"3","altitude":13}
+{"id":419,"label":"0-1","name":"Level 0 → 1","name_de":"EG → 1. OG","subtitle":"Level","slug":"level-0-1","icon":"layers","searchable":false,"index":"0-1","altitude":3.6,"on_top_of":2}
+{"id":820,"label":"0-0.5","name":"Level 0 → Level Z","name_de":"EG → ZG","subtitle":"Level","slug":"level-0-05","icon":"layers","searchable":false,"index":"0-0.5","altitude":1.8,"on_top_of":2}
+{"id":822,"label":"1-2","name":"Level 1 → Level 2","name_de":"1. OG → 2. OG","subtitle":"Level","slug":"level-1-2","icon":"layers","searchable":false,"index":"1-2","altitude":9,"on_top_of":214}
+{"id":823,"label":"2-3","name":"Level 2 → Level 3","name_de":"2. OG → 3. OG","subtitle":"Level","slug":"level-2-3","icon":"layers","searchable":false,"index":"2-3","altitude":12.6,"on_top_of":215}
+{"id":883,"label":"0.66-1","name":"Level 0 → 1 Second Landing","name_de":"EG → 1. OG zweiter Absatz","subtitle":"Level","slug":"level-066-1","icon":"layers","searchable":false,"index":"0.66-1","altitude":4.6,"on_top_of":2}

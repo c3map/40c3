@@ -1,4 +1,10 @@
-/** Joins c3nav's answers to route requests into one network of paths. */
+/**
+ * The network of paths for the directions. c3nav's answers to route requests are joined into connections, which become the
+ * lines of map/routes/collected.geojsonl, and all lines in map/routes/ become a network again.
+ */
+import { WAYS, type Point } from '../src/venue/format.ts';
+import type { Line } from './lines.ts';
+import type { PathLine } from './map.ts';
 
 /** The part of c3nav's answer that is used here. */
 export interface RouteAnswer {
@@ -13,22 +19,20 @@ export interface RouteAnswer {
 	}[];
 }
 
-export interface Network {
-	/** c3nav's map update during the collection. */
-	mapUpdate: string;
+export interface Network<Id = number | string> {
 	/** [id, room, x, y, altitude] */
-	nodes: [number, number, number, number, number][];
+	nodes: [id: Id, room: number, x: number, y: number, altitude: number][];
 	/** [from, to, way], see WAYS in src/venue/format.ts */
-	edges: [number, number, number][];
+	edges: [from: Id, to: Id, way: number][];
 }
 
 /** From c3nav's ids, see /api/v2/mapdata/waytypes/, to the index in WAYS. */
 const WAY_TYPES: Record<number, number> = { 1: 1, 2: 2, 3: 3, 34: 3 };
 const ESCALATOR = 2;
 
-export function joinRoutes(mapUpdate: string, answers: RouteAnswer[]): Network {
-	const nodes = new Map<number, Network['nodes'][number]>();
-	const edges = new Map<string, Network['edges'][number]>();
+export function joinRoutes(answers: RouteAnswer[]): Network<number> {
+	const nodes = new Map<number, Network<number>['nodes'][number]>();
+	const edges = new Map<string, Network<number>['edges'][number]>();
 	for (const { items } of answers) {
 		let space = 0;
 		let previous: number | undefined;
@@ -47,8 +51,86 @@ export function joinRoutes(mapUpdate: string, answers: RouteAnswer[]): Network {
 		}
 	}
 	return {
-		mapUpdate,
 		nodes: [...nodes.values()].sort((a, b) => a[0] - b[0]),
 		edges: [...edges.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
 	};
+}
+
+/** One line for every connection. Its id consists of the ids of both ends. */
+export function linesOf({ nodes, edges }: Network<number>, toLngLat: (x: number, y: number) => Point, levelOfRoom: (room: number) => string | undefined): Line[] {
+	const points = new Map(nodes.map((node) => [node[0], node]));
+	return edges.map(([from, to, way]): Line => {
+		const ends = [points.get(from)!, points.get(to)!];
+		const [level, other] = ends.map(([, room]) => levelOfRoom(room));
+		return {
+			type: 'Feature', id: `${from}-${to}`,
+			properties: { kind: WAYS[way], level, ...(other !== level && { to_level: other }), rooms: ends.map(([, room]) => room) },
+			geometry: {
+				type: 'LineString',
+				coordinates: ends.map(([, , x, y, z]) => [...toLngLat(x, y).map((v) => Math.round(v * 1e8) / 1e8), Math.round(z * 100) / 100]),
+			},
+		};
+	});
+}
+
+/** Metres in which the end of a line that somebody has drawn joins another line. */
+const REACH = 0.5;
+
+export interface Surroundings {
+	roomAt(point: Point, level: number): number | undefined;
+	/** The floor that a level between two floors belongs to. */
+	floorOf(level: number): number;
+	altitudeOf(level: number): number;
+	problem(text: string): void;
+}
+
+/** Joins lines where their ends meet. */
+export function networkOf(lines: PathLine[], { roomAt, floorOf, altitudeOf, problem }: Surroundings): Network {
+	const nodes = new Map<number | string, Network['nodes'][number]>();
+	const floors = new Map<number | string, number>();
+	const edges: Network['edges'] = [];
+	const add = (node: Network['nodes'][number], level: number) => {
+		nodes.set(node[0], node);
+		floors.set(node[0], floorOf(level));
+		return node[0];
+	};
+	const levelsOf = (line: PathLine) => line.geometry.coordinates.map((_, i, { length }) => (i === length - 1 ? line.to_level : undefined) ?? line.level);
+
+	const collected = lines.filter((l) => !l.isDrawn);
+	for (const line of collected) {
+		const levels = levelsOf(line);
+		const [from, to] = String(line.id).split('-').map((id, i) => {
+			const [x, y, z] = line.geometry.coordinates[i];
+			return add([Number(id), line.rooms![i], x, y, z], levels[i]);
+		});
+		edges.push([from, to, WAYS.indexOf(line.kind as typeof WAYS[number])]);
+	}
+	const sorted = [...nodes.values()].sort((a, b) => Number(a[0]) - Number(b[0]));
+
+	lines.filter((l) => l.isDrawn).forEach((line, k) => {
+		const name = line.id || `drawn line ${k + 1}`;
+		const levels = levelsOf(line);
+		const { coordinates } = line.geometry;
+		const ids = coordinates.map(([x, y, z], i) => {
+			const isEnd = i === 0 || i === coordinates.length - 1;
+			const near = [...nodes.values()]
+				.map(([id, , u, v]) => ({ id, distance: Math.hypot(u - x, v - y) }))
+				.filter(({ id, distance }) => isEnd && distance <= REACH && floors.get(id) === floorOf(levels[i]) && !String(id).startsWith(`${name}/`))
+				.sort((a, b) => a.distance - b.distance)[0];
+			if (near) return near.id;
+			const room = (i === 0 ? line.rooms?.[0] : i === coordinates.length - 1 ? line.rooms?.at(-1) : undefined) ?? roomAt([x, y], levels[i]);
+			if (room === undefined) {
+				problem(`map/routes/: point ${i + 1} of ${name} is not in a room.`);
+				return undefined;
+			}
+			const id = `${name}/${i + 1}`;
+			sorted.push([id, room, x, y, z ?? altitudeOf(levels[i])]);
+			return add(sorted.at(-1)!, levels[i]);
+		});
+		ids.slice(1).forEach((to, i) => {
+			const from = ids[i];
+			if (from !== undefined && to !== undefined && from !== to) edges.push([from, to, WAYS.indexOf(line.kind as typeof WAYS[number])]);
+		});
+	});
+	return { nodes: sorted, edges };
 }

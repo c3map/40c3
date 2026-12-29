@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # only to keep the newest data of c3nav in map/c3nav/
   pages: write
   id-token: write
-  issues: write # only to say that the walls or the paths are outdated
+  issues: write # only to say that walls, paths or corrections are outdated
 
 concurrency:
   group: pages
@@ -31,24 +31,23 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # Reuse the last download, so that c3nav is only asked for everything if the map has changed. It also
-      # contains the last talks, in case the schedule cannot be loaded.
-      - name: Restore the map data
+      # c3nav is only asked for everything if its map is newer than map/c3nav/. The last talks are kept in case the
+      # schedule cannot be loaded.
+      - name: Restore the talks
         id: restore
         uses: actions/cache/restore@v6
         with:
-          path: data
-          key: data-${{ hashFiles('scripts/fetch.ts', 'scripts/talks.ts', 'scripts/schedule.ts') }}-latest
-          restore-keys: data-${{ hashFiles('scripts/fetch.ts', 'scripts/talks.ts', 'scripts/schedule.ts') }}-
+          path: data/talks.json
+          key: talks-${{ hashFiles('scripts/talks.ts', 'scripts/schedule.ts') }}-latest
+          restore-keys: talks-${{ hashFiles('scripts/talks.ts', 'scripts/schedule.ts') }}-
       - run: npm run data
-      - name: Look for changes
-        id: map
+      - name: Look for changed talks
+        id: talks
         env:
-          PREFIX: data-${{ hashFiles('scripts/fetch.ts', 'scripts/talks.ts', 'scripts/schedule.ts') }}-
+          PREFIX: talks-${{ hashFiles('scripts/talks.ts', 'scripts/schedule.ts') }}-
           RESTORED: ${{ steps.restore.outputs.cache-matched-key }}
         run: |
-          talks=$(jq -c .talks data/talks.json | sha256sum | cut -c1-12)
-          key="$PREFIX$(jq -r .mapUpdate data/meta.json)-$talks"
+          key="$PREFIX$(jq -c .talks data/talks.json | sha256sum | cut -c1-12)"
           echo "key=$key" >> "$GITHUB_OUTPUT"
           if [ "$key" != "$RESTORED" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
 
@@ -64,30 +63,29 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v5
 
-      # Only after the deployment, so that a failed one is repeated in the next hour.
-      - name: Save the map data
-        if: steps.map.outputs.changed
+      - name: Save the talks
+        if: steps.talks.outputs.changed
         uses: actions/cache/save@v6
         with:
-          path: data
-          key: ${{ steps.map.outputs.key }}
+          path: data/talks.json
+          key: ${{ steps.talks.outputs.key }}
 
       # The walls are traced by hand from c3nav's images, so a new map can make them outdated.
       - name: Say if the walls are outdated
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          map=$(jq -r .mapUpdate data/meta.json)
-          walls=$(jq -r 'if .features == [] then "none" else .mapUpdate end' scripts/walls.geojson)
-          if [ "$walls" = "$map" ] || [ "$walls" = none ]; then exit; fi
+          map=$(jq -r .mapUpdate map/c3nav/map.json)
+          walls=$(jq -r '."walls/traced.geojsonl".mapUpdate' map/sources.json)
+          if [ "$walls" = "$map" ] || [ ! -s map/walls/traced.geojsonl ]; then exit; fi
           bash .github/open-issue.sh "Trace the walls again" "$map" <<END
           c3nav has changed its map since the walls, doors and shapes of rooms were traced (map \`$walls\`, now \`$map\`). Rooms, places and talks on the page are up to date.
 
-          1. \`npm run data\`, \`npm run walls\` and then \`npm run pack\`
+          1. \`git pull\` and \`npm run walls\`
           2. Look at the result with \`npm run compare\`, and at the paths that \`npm run check-paths\` lists, for example through new walls.
-          3. Commit and push \`scripts/walls.geojson\`, and close this issue.
+          3. Commit and push \`map/walls/traced.geojsonl\` and \`map/sources.json\`, and close this issue.
 
-          If the walls have not changed, only the \`mapUpdate\` in the file does. This issue can also be closed without new walls. Then the next one comes with the next change of the map.
+          If the walls have not changed, only the \`mapUpdate\` in \`map/sources.json\` does. This issue can also be closed without new walls. Then the next one comes with the next change of the map.
           END
 
       # The paths for the directions are collected by hand, too, but only a few changes of the map affect them.
@@ -97,14 +95,43 @@ jobs:
         run: |
           places=$(node scripts/check-paths.ts)
           if [ -z "$places" ]; then exit; fi
-          bash .github/open-issue.sh "Check the paths" "$(jq -r .mapUpdate data/meta.json)" <<END
+          bash .github/open-issue.sh "Check the paths" "$(jq -r .mapUpdate map/c3nav/map.json)" <<END
           The directions use paths that no longer fit c3nav's map in these places:
 
           $places
 
           1. Look at every place on the map, and compare a route there with c3nav.
-          2. If they do no harm, run \`npm run data\` and \`npm run check-paths -- --accept\`. Then commit and push \`scripts/misfits.json\`.
-          3. If c3nav has other paths now, collect them again with \`npm run paths\` and \`npm run pack\`. This needs 100 requests to c3nav's route search. Then commit and push \`scripts/paths.json\`.
+          2. If they do no harm, run \`npm run data\` and \`npm run check-paths -- --accept\`. Then commit and push \`map/routes/accepted.jsonl\`.
+          3. If only a few paths are different, correct them in \`map/routes/edits.geojsonl\`, see \`map/README.md\`.
+          4. If c3nav has many other paths now, collect them again with \`npm run paths\` and \`npm run pack\`. This needs 100 requests to c3nav's route search. Then commit and push \`map/routes/collected.geojsonl\` and \`map/sources.json\`.
 
           Close this issue afterwards. If nothing is done, the next one comes with the next change of the map.
           END
+
+      # People correct c3nav's data in map/. If c3nav changes the same thing, one of both is outdated.
+      - name: Say if corrections do not fit the map
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          corrections=$(node scripts/check-edits.ts)
+          if [ -z "$corrections" ]; then exit; fi
+          bash .github/open-issue.sh "Check our corrections" "$(jq -r .mapUpdate map/c3nav/map.json)" <<END
+          We have corrected these objects, and c3nav has changed the same things since:
+
+          $corrections
+
+          Our corrections still apply. Compare them with the new data in \`map/c3nav/\`, and delete the ones that are no longer needed. Close this issue afterwards.
+          END
+
+      # Last, because the step above compares the new data with the last commit. If anything fails before, the next run
+      # repeats everything. A commit from here does not start another run.
+      - name: Keep the new data of c3nav
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if [ -z "$(git status --porcelain map/c3nav src/map/icons.json)" ]; then exit; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add map/c3nav src/map/icons.json
+          git commit -m "Update c3nav's map to $(jq -r .mapUpdate map/c3nav/map.json)"
+          git pull --rebase
+          git push

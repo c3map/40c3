@@ -1,10 +1,13 @@
 /**
- * Collects the main paths of the venue from c3nav's public route search into scripts/paths.json, with 100 requests,
- * one at a time. Run it by hand if the paths have changed, not regularly: the file is part of the repository.
+ * Collects the main paths of the venue from c3nav's public route search into map/routes/collected.geojsonl,
+ * with 100 requests, one at a time. Run it by hand if the paths have changed, not regularly.
  * With --reuse, it only converts the answers in data/routes.json again, for example after adding some.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { joinRoutes, type RouteAnswer } from './network.ts';
+import type { Point } from '../src/venue/format.ts';
+import { formatLines } from './lines.ts';
+import { COLLECTED, readMap, writeGenerated } from './map.ts';
+import { joinRoutes, linesOf, type RouteAnswer } from './network.ts';
 
 const API = process.env.C3NAV_API ?? 'https://40c3.c3nav.de/api/v2';
 const HEADERS = { 'X-API-Key': 'anonymous', 'Content-Type': 'application/json' };
@@ -28,15 +31,17 @@ interface Collection {
 	answers: RouteAnswer[];
 }
 
-const file = (name: string) => new URL(`../data/${name}.json`, import.meta.url);
-const read = (name: string) => JSON.parse(readFileSync(file(name), 'utf8'));
+const ANSWERS = new URL('../data/routes.json', import.meta.url);
+/** Without our corrections, because c3nav does not know them. */
+const { info, levels, rooms, areas, places: points, toLngLat } = readMap({ withEdits: false });
 
 async function collect(): Promise<Collection> {
-	const floors = new Map<number, number>(read('levels').map((l: any) => [l.id, l.on_top_of ?? l.id]));
-	const floorOfRoom = new Map<number, number>(read('spaces').map((s: any) => [s.id, floors.get(s.level)]));
-	let places: Place[] = read('locations')
-		.filter((l: any) => l.point && ['space', 'area', 'poi'].includes(l.locationtype))
-		.map((l: any) => ({ id: l.id, level: floors.get(l.point[0]), x: l.point[1], y: l.point[2], gap: Infinity }));
+	const floorOf = (level: number) => levels.find((l) => l.id === level)?.on_top_of ?? level;
+	const floorOfRoom = new Map(rooms.map((r) => [r.id, floorOf(r.level)]));
+	let places = [...rooms, ...areas, ...points].flatMap(({ id, level, geometry, label_at }): Place[] => {
+		const point = geometry.type === 'Point' ? geometry.coordinates as Point : label_at;
+		return point ? [{ id, level: floorOf(level), x: point[0], y: point[1], gap: Infinity }] : [];
+	});
 	const answers: RouteAnswer[] = [];
 	let failures = 0;
 
@@ -70,17 +75,14 @@ async function collect(): Promise<Collection> {
 	const random = () => places[Math.floor(Math.random() * places.length)];
 	for (let i = 0; i < RANDOM; i++) await ask(random(), random());
 	console.log(`${answers.length} routes, no place is more than ${Math.max(...places.map((p) => p.gap)).toFixed(0)} m from a path.`);
-	return { mapUpdate: read('meta').mapUpdate, answers };
+	return { mapUpdate: info.mapUpdate, answers };
 }
 
 const reuse = process.argv.includes('--reuse');
-const collection: Collection = reuse ? read('routes') : await collect();
-if (!reuse) writeFileSync(file('routes'), JSON.stringify(collection));
+const collection: Collection = reuse ? JSON.parse(readFileSync(ANSWERS, 'utf8')) : await collect();
+if (!reuse) writeFileSync(ANSWERS, JSON.stringify(collection));
 
-const network = joinRoutes(collection.mapUpdate, collection.answers);
-const rows = (list: unknown[]) => `[\n${list.map((row) => `\t\t${JSON.stringify(row)}`).join(',\n')}\n\t]`;
-writeFileSync(
-	new URL('paths.json', import.meta.url),
-	`{\n\t"mapUpdate": ${JSON.stringify(network.mapUpdate)},\n\t"nodes": ${rows(network.nodes)},\n\t"edges": ${rows(network.edges)}\n}\n`,
-);
-console.log(`scripts/paths.json: ${network.nodes.length} points, ${network.edges.length} connections`);
+const network = joinRoutes(collection.answers);
+const labels = new Map(rooms.map((r) => [r.id, levels.find((l) => l.id === r.level)?.label]));
+writeGenerated(COLLECTED, formatLines(linesOf(network, toLngLat, (room) => labels.get(room))), collection.mapUpdate);
+console.log(`map/${COLLECTED}: ${network.edges.length} connections between ${network.nodes.length} points`);
