@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="841" height="680" viewBox="0 0 841 680">
+<title>Dependency graph</title>
+<style>
+	.background { fill: #ffffff; }
+	.directory { stroke: #c5ccc9; stroke-width: 1; fill-opacity: 0.05; }
+	.directory, .shade { fill: #000000; }
+	.label-background { fill: #ffffff; }
+	.file { fill: #ffffff; stroke: #9aa6a1; stroke-width: 1; }
+	text { font-family: Helvetica, Arial, 'Liberation Sans', sans-serif; font-size: 12px; }
+	.label { fill: #1b2220; text-anchor: middle; }
+	.directory-label { fill: #66736d; font-weight: 600; }
+	.edge { fill: none; stroke: #5f6b66; stroke-width: 1; stroke-opacity: 0.7; }
+	.arrowhead { fill: #5f6b66; }
+	svg { --outgoing: #d9480f; --incoming: #1971c2; }
+	.background, .edge { pointer-events: none; }
+	.node { cursor: default; }
+	.node:hover .file { stroke-width: 2; }
+	.arrowhead-dim { fill: #5f6b66; fill-opacity: 0.15; }
+	.arrowhead-outgoing { fill: var(--outgoing); }
+	.arrowhead-incoming { fill: var(--incoming); }
+	@media (prefers-color-scheme: dark) {
+		svg { --outgoing: #ff922b; --incoming: #4dabf7; }
+		.arrowhead-dim { fill: #8b949e; }
+		.background { fill: #0d1117; }
+		.directory { stroke: #39424d; }
+		.directory, .shade { fill: #ffffff; }
+		.label-background { fill: #0d1117; }
+		.file { fill: #0d1117; stroke: #5c6773; }
+		.label { fill: #e6edf3; }
+		.directory-label { fill: #8b949e; }
+		.edge { stroke: #8b949e; }
+		.arrowhead { fill: #8b949e; }
+	}
+	svg:has(.node:hover) .edge { stroke-opacity: 0.15; marker-end: url(#arrow-dim); }
+	svg:has(.n26:hover) .inner-n26, svg:has(.n27:hover) .inner-n27, svg:has(.n28:hover) .inner-n28, svg:has(.n29:hover) .inner-n29, svg:has(.n30:hover) .inner-n30 { stroke-opacity: 0.7; marker-end: url(#arrow); }
+	svg:has(.n0:hover) .from-n0, svg:has(.n3:hover) .from-n3, svg:has(.n6:hover) .from-n6, svg:has(.n9:hover) .from-n9, svg:has(.n11:hover) .from-n11, svg:has(.n12:hover) .from-n12, svg:has(.n27:hover) .out-n27, svg:has(.n8:hover) .from-n8, svg:has(.n13:hover) .from-n13, svg:has(.n14:hover) .from-n14, svg:has(.n15:hover) .from-n15, svg:has(.n29:hover) .out-n29, svg:has(.n16:hover) .from-n16, svg:has(.n21:hover) .from-n21, svg:has(.n22:hover) .from-n22, svg:has(.n30:hover) .out-n30, svg:has(.n18:hover) .from-n18, svg:has(.n19:hover) .from-n19, svg:has(.n20:hover) .from-n20, svg:has(.n23:hover) .from-n23, svg:has(.n25:hover) .from-n25 { stroke: var(--outgoing); stroke-opacity: 1; marker-end: url(#arrow-outgoing); }
+	svg:has(.n3:hover) .to-n3, svg:has(.n27:hover) .in-n27, svg:has(.n5:hover) .to-n5, svg:has(.n6:hover) .to-n6, svg:has(.n1:hover) .to-n1, svg:has(.n10:hover) .to-n10, svg:has(.n11:hover) .to-n11, svg:has(.n12:hover) .to-n12, svg:has(.n13:hover) .to-n13, svg:has(.n29:hover) .in-n29, svg:has(.n2:hover) .to-n2, svg:has(.n16:hover) .to-n16, svg:has(.n30:hover) .in-n30, svg:has(.n17:hover) .to-n17, svg:has(.n19:hover) .to-n19, svg:has(.n20:hover) .to-n20, svg:has(.n21:hover) .to-n21, svg:has(.n22:hover) .to-n22, svg:has(.n18:hover) .to-n18, svg:has(.n23:hover) .to-n23, svg:has(.n28:hover) .to-n28, svg:has(.n24:hover) .to-n24, svg:has(.n4:hover) .to-n4, svg:has(.n25:hover) .to-n25, svg:has(.n8:hover) .to-n8, svg:has(.n28:hover) .in-n28, svg:has(.n7:hover) .to-n7, svg:has(.n9:hover) .to-n9, svg:has(.n14:hover) .to-n14, svg:has(.n15:hover) .to-n15 { stroke: var(--incoming); stroke-opacity: 1; marker-end: url(#arrow-incoming); }
+	svg:has(.n0:hover) .n3 .file, svg:has(.n0:hover) .n5 .file, svg:has(.n0:hover) .n6 .file, svg:has(.n0:hover) .n1 .file, svg:has(.n0:hover) .n10 .file, svg:has(.n0:hover) .n11 .file, svg:has(.n0:hover) .n12 .file, svg:has(.n0:hover) .n13 .file, svg:has(.n0:hover) .n2 .file, svg:has(.n0:hover) .n16 .file, svg:has(.n0:hover) .n17 .file, svg:has(.n0:hover) .n19 .file, svg:has(.n0:hover) .n20 .file, svg:has(.n0:hover) .n21 .file, svg:has(.n0:hover) .n22 .file, svg:has(.n0:hover) .n18 .file, svg:has(.n0:hover) .n23 .file, svg:has(.n0:hover) .n28 .file, svg:has(.n0:hover) .n24 .file, svg:has(.n0:hover) .n4 .file, svg:has(.n0:hover) .n25 .file, svg:has(.n0:hover) .n8 .file, svg:has(.n3:hover) .n28 .file, svg:has(.n6:hover) .n28 .file, svg:has(.n9:hover) .n28 .file, svg:has(.n11:hover) .n28 .file, svg:has(.n12:hover) .n28 .file, svg:has(.n3:hover) .n4 .file, svg:has(.n6:hover) .n4 .file, svg:has(.n9:hover) .n4 .file, svg:has(.n11:hover) .n4 .file, svg:has(.n12:hover) .n4 .file, svg:has(.n3:hover) .n7 .file, svg:has(.n6:hover) .n7 .file, svg:has(.n9:hover) .n7 .file, svg:has(.n11:hover) .n7 .file, svg:has(.n12:hover) .n7 .file, svg:has(.n3:hover) .n8 .file, svg:has(.n6:hover) .n8 .file, svg:has(.n9:hover) .n8 .file, svg:has(.n11:hover) .n8 .file, svg:has(.n12:hover) .n8 .file, svg:has(.n27:hover) .n28 .file, svg:has(.n6:hover) .n9 .file, svg:has(.n8:hover) .n4 .file, svg:has(.n8:hover) .n7 .file, svg:has(.n11:hover) .n12 .file, svg:has(.n13:hover) .n28 .file, svg:has(.n14:hover) .n28 .file, svg:has(.n15:hover) .n28 .file, svg:has(.n13:hover) .n4 .file, svg:has(.n14:hover) .n4 .file, svg:has(.n15:hover) .n4 .file, svg:has(.n13:hover) .n7 .file, svg:has(.n14:hover) .n7 .file, svg:has(.n15:hover) .n7 .file, svg:has(.n13:hover) .n8 .file, svg:has(.n14:hover) .n8 .file, svg:has(.n15:hover) .n8 .file, svg:has(.n29:hover) .n28 .file, svg:has(.n13:hover) .n14 .file, svg:has(.n13:hover) .n15 .file, svg:has(.n16:hover) .n28 .file, svg:has(.n21:hover) .n28 .file, svg:has(.n22:hover) .n28 .file, svg:has(.n16:hover) .n4 .file, svg:has(.n21:hover) .n4 .file, svg:has(.n22:hover) .n4 .file, svg:has(.n16:hover) .n8 .file, svg:has(.n21:hover) .n8 .file, svg:has(.n22:hover) .n8 .file, svg:has(.n30:hover) .n28 .file, svg:has(.n16:hover) .n17 .file, svg:has(.n16:hover) .n18 .file, svg:has(.n18:hover) .n17 .file, svg:has(.n19:hover) .n17 .file, svg:has(.n20:hover) .n10 .file, svg:has(.n30:hover) .n10 .file, svg:has(.n20:hover) .n12 .file, svg:has(.n30:hover) .n12 .file, svg:has(.n21:hover) .n17 .file, svg:has(.n21:hover) .n18 .file, svg:has(.n23:hover) .n17 .file, svg:has(.n25:hover) .n4 .file { stroke: var(--outgoing); }
+	svg:has(.n3:hover) .n0 .file, svg:has(.n27:hover) .n0 .file, svg:has(.n5:hover) .n0 .file, svg:has(.n6:hover) .n0 .file, svg:has(.n1:hover) .n0 .file, svg:has(.n10:hover) .n0 .file, svg:has(.n11:hover) .n0 .file, svg:has(.n12:hover) .n0 .file, svg:has(.n13:hover) .n0 .file, svg:has(.n29:hover) .n0 .file, svg:has(.n2:hover) .n0 .file, svg:has(.n16:hover) .n0 .file, svg:has(.n30:hover) .n0 .file, svg:has(.n17:hover) .n0 .file, svg:has(.n19:hover) .n0 .file, svg:has(.n20:hover) .n0 .file, svg:has(.n21:hover) .n0 .file, svg:has(.n22:hover) .n0 .file, svg:has(.n18:hover) .n0 .file, svg:has(.n23:hover) .n0 .file, svg:has(.n28:hover) .n0 .file, svg:has(.n24:hover) .n0 .file, svg:has(.n4:hover) .n0 .file, svg:has(.n25:hover) .n0 .file, svg:has(.n8:hover) .n0 .file, svg:has(.n28:hover) .n3 .file, svg:has(.n28:hover) .n6 .file, svg:has(.n28:hover) .n9 .file, svg:has(.n28:hover) .n11 .file, svg:has(.n28:hover) .n12 .file, svg:has(.n4:hover) .n3 .file, svg:has(.n4:hover) .n6 .file, svg:has(.n4:hover) .n9 .file, svg:has(.n4:hover) .n11 .file, svg:has(.n4:hover) .n12 .file, svg:has(.n7:hover) .n3 .file, svg:has(.n7:hover) .n6 .file, svg:has(.n7:hover) .n9 .file, svg:has(.n7:hover) .n11 .file, svg:has(.n7:hover) .n12 .file, svg:has(.n8:hover) .n3 .file, svg:has(.n8:hover) .n6 .file, svg:has(.n8:hover) .n9 .file, svg:has(.n8:hover) .n11 .file, svg:has(.n8:hover) .n12 .file, svg:has(.n9:hover) .n6 .file, svg:has(.n4:hover) .n8 .file, svg:has(.n7:hover) .n8 .file, svg:has(.n12:hover) .n11 .file, svg:has(.n28:hover) .n13 .file, svg:has(.n28:hover) .n14 .file, svg:has(.n28:hover) .n15 .file, svg:has(.n4:hover) .n13 .file, svg:has(.n4:hover) .n14 .file, svg:has(.n4:hover) .n15 .file, svg:has(.n7:hover) .n13 .file, svg:has(.n7:hover) .n14 .file, svg:has(.n7:hover) .n15 .file, svg:has(.n8:hover) .n13 .file, svg:has(.n8:hover) .n14 .file, svg:has(.n8:hover) .n15 .file, svg:has(.n14:hover) .n13 .file, svg:has(.n15:hover) .n13 .file, svg:has(.n28:hover) .n16 .file, svg:has(.n28:hover) .n21 .file, svg:has(.n28:hover) .n22 .file, svg:has(.n4:hover) .n16 .file, svg:has(.n4:hover) .n21 .file, svg:has(.n4:hover) .n22 .file, svg:has(.n8:hover) .n16 .file, svg:has(.n8:hover) .n21 .file, svg:has(.n8:hover) .n22 .file, svg:has(.n17:hover) .n16 .file, svg:has(.n18:hover) .n16 .file, svg:has(.n17:hover) .n18 .file, svg:has(.n17:hover) .n19 .file, svg:has(.n10:hover) .n20 .file, svg:has(.n27:hover) .n20 .file, svg:has(.n12:hover) .n20 .file, svg:has(.n17:hover) .n21 .file, svg:has(.n18:hover) .n21 .file, svg:has(.n17:hover) .n23 .file, svg:has(.n4:hover) .n25 .file { stroke: var(--incoming); }
+	svg:has(.n26:hover) .directory.n26, svg:has(.n27:hover) .directory.n27, svg:has(.n28:hover) .directory.n28, svg:has(.n29:hover) .directory.n29, svg:has(.n30:hover) .directory.n30 { stroke-width: 2; }
+</style>
+<defs>
+<marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead" d="M0,0 L8,4 L0,8 z"/></marker>
+<marker id="arrow-dim" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead-dim" d="M0,0 L8,4 L0,8 z"/></marker>
+<marker id="arrow-outgoing" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead-outgoing" d="M0,0 L8,4 L0,8 z"/></marker>
+<marker id="arrow-incoming" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead-incoming" d="M0,0 L8,4 L0,8 z"/></marker>
+</defs>
+<rect class="background" width="841" height="680"/>
+<rect class="directory node n26" x="12" y="12" width="816.01" height="656" rx="6"/>
+<rect class="directory node n27" x="172" y="402" width="489.01" height="114" rx="6"/>
+<g class="node n1">
+<rect class="file" x="436" y="430" width="69.35" height="24" rx="4"/>
+<text class="label" x="470.68" y="446" textLength="53.35" lengthAdjust="spacingAndGlyphs">icons.json</text>
+</g>
+<g class="node n3">
+<rect class="file" x="276" y="430" width="68.68" height="24" rx="4"/>
+<text class="label" x="310.34" y="446" textLength="52.68" lengthAdjust="spacingAndGlyphs">camera.ts</text>
+</g>
+<g class="node n5">
+<rect class="file" x="587" y="430" width="64.01" height="24" rx="4"/>
+<text class="label" x="619.01" y="446" textLength="48.01" lengthAdjust="spacingAndGlyphs">credits.ts</text>
+</g>
+<g class="node n6">
+<rect class="file" x="522" y="430" width="48.69" height="24" rx="4"/>
+<text class="label" x="546.34" y="446" textLength="32.69" lengthAdjust="spacingAndGlyphs">geo.ts</text>
+</g>
+<g class="node n9">
+<rect class="file" x="516" y="482" width="60.02" height="24" rx="4"/>
+<text class="label" x="546.01" y="498" textLength="44.02" lengthAdjust="spacingAndGlyphs">below.ts</text>
+</g>
+<g class="node n10">
+<rect class="file" x="182" y="430" width="72.03" height="24" rx="4"/>
+<text class="label" x="218.01" y="446" textLength="56.03" lengthAdjust="spacingAndGlyphs">patterns.ts</text>
+</g>
+<g class="node n11">
+<rect class="file" x="361" y="430" width="53.34" height="24" rx="4"/>
+<text class="label" x="387.67" y="446" textLength="37.34" lengthAdjust="spacingAndGlyphs">style.ts</text>
+</g>
+<g class="node n12">
+<rect class="file" x="354" y="482" width="68.02" height="24" rx="4"/>
+<text class="label" x="388.01" y="498" textLength="52.02" lengthAdjust="spacingAndGlyphs">themes.ts</text>
+</g>
+<rect class="directory node n28" x="22" y="544" width="242.69" height="114" rx="6"/>
+<g class="node n4">
+<rect class="file" x="97" y="624" width="62.68" height="24" rx="4"/>
+<text class="label" x="128.34" y="640" textLength="46.68" lengthAdjust="spacingAndGlyphs">format.ts</text>
+</g>
+<g class="node n7">
+<rect class="file" x="176" y="624" width="78.69" height="24" rx="4"/>
+<text class="label" x="215.34" y="640" textLength="62.69" lengthAdjust="spacingAndGlyphs">geometry.ts</text>
+</g>
+<g class="node n8">
+<rect class="file" x="178" y="572" width="63.35" height="24" rx="4"/>
+<text class="label" x="209.68" y="588" textLength="47.35" lengthAdjust="spacingAndGlyphs">places.ts</text>
+</g>
+<g class="node n24">
+<rect class="file" x="109" y="572" width="52.02" height="24" rx="4"/>
+<text class="label" x="135.01" y="588" textLength="36.02" lengthAdjust="spacingAndGlyphs">data.ts</text>
+</g>
+<g class="node n25">
+<rect class="file" x="32" y="572" width="60.69" height="24" rx="4"/>
+<text class="label" x="62.34" y="588" textLength="44.69" lengthAdjust="spacingAndGlyphs">offline.ts</text>
+</g>
+<rect class="directory node n29" x="678" y="402" width="140.01" height="114" rx="6"/>
+<g class="node n13">
+<rect class="file" x="691" y="430" width="56.02" height="24" rx="4"/>
+<text class="label" x="719.01" y="446" textLength="40.02" lengthAdjust="spacingAndGlyphs">route.ts</text>
+</g>
+<g class="node n14">
+<rect class="file" x="756" y="482" width="52.01" height="24" rx="4"/>
+<text class="label" x="782.01" y="498" textLength="36.01" lengthAdjust="spacingAndGlyphs">floor.ts</text>
+</g>
+<g class="node n15">
+<rect class="file" x="688" y="482" width="51.35" height="24" rx="4"/>
+<text class="label" x="713.68" y="498" textLength="35.35" lengthAdjust="spacingAndGlyphs">plan.ts</text>
+</g>
+<rect class="directory node n30" x="82" y="160" width="408.34" height="174" rx="6"/>
+<g class="node n16">
+<rect class="file" x="213" y="188" width="80.02" height="24" rx="4"/>
+<text class="label" x="253.01" y="204" textLength="64.02" lengthAdjust="spacingAndGlyphs">directions.ts</text>
+</g>
+<g class="node n17">
+<rect class="file" x="227" y="300" width="52.01" height="24" rx="4"/>
+<text class="label" x="253.01" y="316" textLength="36.01" lengthAdjust="spacingAndGlyphs">dom.ts</text>
+</g>
+<g class="node n18">
+<rect class="file" x="275" y="240" width="58.68" height="24" rx="4"/>
+<text class="label" x="304.34" y="256" textLength="42.68" lengthAdjust="spacingAndGlyphs">share.ts</text>
+</g>
+<g class="node n19">
+<rect class="file" x="421" y="240" width="59.34" height="24" rx="4"/>
+<text class="label" x="450.67" y="256" textLength="43.34" lengthAdjust="spacingAndGlyphs">install.ts</text>
+</g>
+<g class="node n20">
+<rect class="file" x="92" y="188" width="60.68" height="24" rx="4"/>
+<text class="label" x="122.34" y="204" textLength="44.68" lengthAdjust="spacingAndGlyphs">picker.ts</text>
+</g>
+<g class="node n21">
+<rect class="file" x="396" y="188" width="44.68" height="24" rx="4"/>
+<text class="label" x="418.34" y="204" textLength="28.68" lengthAdjust="spacingAndGlyphs">pin.ts</text>
+</g>
+<g class="node n22">
+<rect class="file" x="315" y="188" width="64.68" height="24" rx="4"/>
+<text class="label" x="347.34" y="204" textLength="48.68" lengthAdjust="spacingAndGlyphs">search.ts</text>
+</g>
+<g class="node n23">
+<rect class="file" x="138" y="240" width="53.34" height="24" rx="4"/>
+<text class="label" x="164.67" y="256" textLength="37.34" lengthAdjust="spacingAndGlyphs">talks.ts</text>
+</g>
+<g class="node n0">
+<rect class="file" x="478" y="40" width="54.68" height="24" rx="4"/>
+<text class="label" x="505.34" y="56" textLength="38.68" lengthAdjust="spacingAndGlyphs">main.ts</text>
+</g>
+<g class="node n2">
+<rect class="file" x="575" y="160" width="62.01" height="24" rx="4"/>
+<text class="label" x="606" y="176" textLength="46.01" lengthAdjust="spacingAndGlyphs">style.css</text>
+</g>
+<path class="edge from-n0 to-n3 inner-n26 in-n27" d="M510,64 L510,364 L310,364 L310,430" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n5 inner-n26 in-n27" d="M526,64 L526,90 L555,90 L555,356 L619,356 L619,430" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n6 inner-n26 in-n27" d="M523,64 L523,98 L546,98 L546,430" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n1 inner-n26 in-n27" d="M520,64 L520,106 L537,106 L537,388 L471,388 L471,430" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n10 inner-n26 in-n27" d="M507,64 L507,146 L501,146 L501,356 L223,356 L223,430" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n11 inner-n26 in-n27" d="M513,64 L513,122 L519,122 L519,372 L388,372 L388,430" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n12 inner-n26 in-n27" d="M517,64 L517,114 L528,114 L528,380 L425,380 L425,464 L398,464 L398,482" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n13 inner-n26 in-n29" d="M529,64 L529,82 L564,82 L564,348 L719,348 L719,430" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n2 inner-n26" d="M533,64 L533,74 L606,74 L606,160" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n16 inner-n26 in-n30" d="M491,64 L491,106 L253,106 L253,188" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n17 inner-n26 in-n30" d="M488,64 L488,98 L202,98 L202,274 L238,274 L238,300" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n19 inner-n26 in-n30" d="M504,64 L504,138 L451,138 L451,240" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n20 inner-n26 in-n30" d="M481,64 L481,82 L122,82 L122,188" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n21 inner-n26 in-n30" d="M501,64 L501,130 L418,130 L418,188" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n22 inner-n26 in-n30" d="M497,64 L497,122 L347,122 L347,188" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n18 inner-n26 in-n30" d="M494,64 L494,114 L304,114 L304,240" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n23 inner-n26 in-n30" d="M484,64 L484,90 L165,90 L165,240" marker-end="url(#arrow)"/>
+<path class="edge from-n0 to-n28 to-n24 to-n4 to-n25 to-n8 inner-n26 in-n28" d="M478,64 L478,74 L71,74 L71,544" marker-end="url(#arrow)"/>
+<path class="edge from-n3 from-n6 from-n9 from-n11 from-n12 to-n28 to-n4 to-n7 to-n8 inner-n26 out-n27 in-n28" d="M213,516 L213,526 L168,526 L168,544" marker-end="url(#arrow)"/>
+<path class="edge from-n6 to-n9 inner-n26 inner-n27" d="M546,454 L546,482" marker-end="url(#arrow)"/>
+<path class="edge from-n8 to-n4 inner-n26 inner-n28" d="M205,596 L205,606 L133,606 L133,624" marker-end="url(#arrow)"/>
+<path class="edge from-n8 to-n7 inner-n26 inner-n28" d="M215,596 L215,624" marker-end="url(#arrow)"/>
+<path class="edge from-n11 to-n12 inner-n26 inner-n27" d="M388,454 L388,482" marker-end="url(#arrow)"/>
+<path class="edge from-n13 from-n14 from-n15 to-n28 to-n4 to-n7 to-n8 inner-n26 in-n28 out-n29" d="M719,516 L719,534 L216,534 L216,544" marker-end="url(#arrow)"/>
+<path class="edge from-n13 to-n14 inner-n26 inner-n29" d="M724,454 L724,464 L782,464 L782,482" marker-end="url(#arrow)"/>
+<path class="edge from-n13 to-n15 inner-n26 inner-n29" d="M714,454 L714,482" marker-end="url(#arrow)"/>
+<path class="edge from-n16 from-n21 from-n22 to-n28 to-n4 to-n8 inner-n26 in-n28 out-n30" d="M107,334 L107,526 L119,526 L119,544" marker-end="url(#arrow)"/>
+<path class="edge from-n16 to-n17 inner-n26 inner-n30" d="M248,212 L248,300" marker-end="url(#arrow)"/>
+<path class="edge from-n16 to-n18 inner-n26 inner-n30" d="M258,212 L258,222 L294,222 L294,240" marker-end="url(#arrow)"/>
+<path class="edge from-n18 to-n17 inner-n26 inner-n30" d="M304,264 L304,274 L258,274 L258,300" marker-end="url(#arrow)"/>
+<path class="edge from-n19 to-n17 inner-n26 inner-n30" d="M451,264 L451,290 L278,290 L278,300" marker-end="url(#arrow)"/>
+<path class="edge from-n20 to-n10 inner-n26 in-n27 out-n30" d="M117,212 L117,356 L213,356 L213,430" marker-end="url(#arrow)"/>
+<path class="edge from-n20 to-n12 inner-n26 in-n27 out-n30" d="M127,212 L127,348 L265,348 L265,464 L378,464 L378,482" marker-end="url(#arrow)"/>
+<path class="edge from-n21 to-n17 inner-n26 inner-n30" d="M423,212 L423,230 L410,230 L410,282 L268,282 L268,300" marker-end="url(#arrow)"/>
+<path class="edge from-n21 to-n18 inner-n26 inner-n30" d="M413,212 L413,222 L314,222 L314,240" marker-end="url(#arrow)"/>
+<path class="edge from-n23 to-n17 inner-n26 inner-n30" d="M165,264 L165,282 L228,282 L228,300" marker-end="url(#arrow)"/>
+<path class="edge from-n25 to-n4 inner-n26 inner-n28" d="M62,596 L62,606 L123,606 L123,624" marker-end="url(#arrow)"/>
+<g class="node n26">
+<rect class="label-background" x="19" y="16" width="24.01" height="16" rx="2"/>
+<rect class="shade" x="19" y="16" width="24.01" height="16" rx="2" fill-opacity="0.05"/>
+<text class="directory-label" x="22" y="28" textLength="18.01" lengthAdjust="spacingAndGlyphs">src</text>
+</g>
+<g class="node n27">
+<rect class="label-background" x="179" y="406" width="30.67" height="16" rx="2"/>
+<rect class="shade" x="179" y="406" width="30.67" height="16" rx="2" fill-opacity="0.0975"/>
+<text class="directory-label" x="182" y="418" textLength="24.67" lengthAdjust="spacingAndGlyphs">map</text>
+</g>
+<g class="node n28">
+<rect class="label-background" x="29" y="548" width="40.68" height="16" rx="2"/>
+<rect class="shade" x="29" y="548" width="40.68" height="16" rx="2" fill-opacity="0.0975"/>
+<text class="directory-label" x="32" y="560" textLength="34.68" lengthAdjust="spacingAndGlyphs">venue</text>
+</g>
+<g class="node n29">
+<rect class="label-background" x="685" y="406" width="47.33" height="16" rx="2"/>
+<rect class="shade" x="685" y="406" width="47.33" height="16" rx="2" fill-opacity="0.0975"/>
+<text class="directory-label" x="688" y="418" textLength="41.33" lengthAdjust="spacingAndGlyphs">routing</text>
+</g>
+<g class="node n30">
+<rect class="label-background" x="89" y="164" width="16.67" height="16" rx="2"/>
+<rect class="shade" x="89" y="164" width="16.67" height="16" rx="2" fill-opacity="0.0975"/>
+<text class="directory-label" x="92" y="176" textLength="10.67" lengthAdjust="spacingAndGlyphs">ui</text>
+</g>
+</svg>

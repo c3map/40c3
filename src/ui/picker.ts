@@ -1,6 +1,6 @@
-import type { Category } from './format.ts';
-import { patternPath } from './patterns.ts';
-import { onSystemChange, resolveMode, savedChoice, saveChoice, themes, type Mode, type Scheme, type Theme } from './themes.ts';
+import { patternPath } from '../map/patterns.ts';
+import { onSystemChange, resolveMode, savedChoice, saveChoice, themes, type Mode, type Scheme, type Theme } from '../map/themes.ts';
+import type { Category } from '../venue/format.ts';
 
 const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 1.5v3.5M12 19v3.5M1.5 12H5M19 12h3.5M4.6 4.6 7 7M17 17l2.4 2.4M19.4 4.6 17 7M7 17l-2.4 2.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11z" fill="currentColor"/></svg>';

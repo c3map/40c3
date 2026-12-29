@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
-import { themes } from '../src/themes.ts';
+import { themes } from '../src/map/themes.ts';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const THEME = 'neon';
@@ -34,9 +34,9 @@ await page.evaluate(async (svg) => {
 	// The page only offers its map during development.
 	const { map } = window as unknown as { map: import('maplibre-gl').Map };
 	// A variable, because this path only exists in the browser.
-	const camera = '/src/camera.ts';
-	const { viewOf } = (await import(camera)) as typeof import('../src/camera.ts');
-	const venue: import('../src/format.ts').Venue = await (await fetch('/venue.json')).json();
+	const camera = '/src/map/camera.ts';
+	const { viewOf } = (await import(camera)) as typeof import('../src/map/camera.ts');
+	const venue: import('../src/venue/format.ts').Venue = await (await fetch('/venue.json')).json();
 	const padding = { left: 50, right: 50, top: 110, bottom: 40 };
 	map.jumpTo({ ...viewOf(venue.initialBounds, venue.projection, map.getBearing(), { width: 1200, height: 630 }, padding), padding: { top: 0, right: 0, bottom: 0, left: 0 } });
 	await map.once('idle');

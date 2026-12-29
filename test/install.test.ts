@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { isIphoneSafari } from '../src/install.ts';
+import { isIphoneSafari } from '../src/ui/install.ts';
 
 test('only Safari on iPhones shows the hint for the home screen', () => {
 	const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';

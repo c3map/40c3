@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keepNear, minZoom, viewOf } from '../src/camera.ts';
-import { project, unproject, type Point } from '../src/format.ts';
+import { keepNear, minZoom, viewOf } from '../src/map/camera.ts';
+import { project, unproject, type Point } from '../src/venue/format.ts';
 import { fitProjection } from '../scripts/projection.ts';
 
 const projection = fitProjection(

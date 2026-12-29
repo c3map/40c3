@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import { GeoJSONVT } from '@maplibre/geojson-vt';
 import earcut from 'earcut';
 import type { Feature, Polygon } from 'geojson';
-import { clip, cut } from '../src/below.ts';
-import type { Point, Venue } from '../src/format.ts';
-import { belowFeatures, collection, shapeFeatures } from '../src/geo.ts';
-import { TILE_ZOOM, TOLERANCE } from '../src/style.ts';
+import { clip, cut } from '../src/map/below.ts';
+import type { Point, Venue } from '../src/venue/format.ts';
+import { belowFeatures, collection, shapeFeatures } from '../src/map/geo.ts';
+import { TILE_ZOOM, TOLERANCE } from '../src/map/style.ts';
 
 /** Square metres. Smaller mistakes come from rounding, and nobody sees them. */
 const ALLOWED = 20;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { linkTo, pinHash, placeHash, routeHash } from '../src/share.ts';
+import { linkTo, pinHash, placeHash, routeHash } from '../src/ui/share.ts';
 
 test('shared links lead to the place or route, and contain nothing else', () => {
 	const site = 'https://example.org/40c3nav/';

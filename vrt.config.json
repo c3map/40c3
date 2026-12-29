@@ -1,0 +1,6 @@
+{
+	"deps-graph": {
+		"merge-incoming": ["src/venue"],
+		"svg": "docs/dependency-graph.svg"
+	}
+}

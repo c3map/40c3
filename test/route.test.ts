@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { joinRoutes, type RouteAnswer } from '../scripts/network.ts';
-import { encodePath, type Location, type Point, type Venue } from '../src/format.ts';
-import { surroundings } from '../src/geo.ts';
-import { createRouter, stopAtLocation, stopAtPoint, stopFromKey } from '../src/route.ts';
+import { encodePath, type Location, type Point, type Venue } from '../src/venue/format.ts';
+import { surroundings } from '../src/venue/places.ts';
+import { createRouter, stopAtLocation, stopAtPoint, stopFromKey } from '../src/routing/route.ts';
 
 const place = (id: number, type: Location['type'], level: number, en: string, more: Partial<Location> = {}): Location => ({ id, type, level, tier: 'minor', en, ...more });
 const cm = (x: number, y: number): Point => [x * 100, y * 100];

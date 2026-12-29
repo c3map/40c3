@@ -1,6 +1,6 @@
 /** Sends links to places and routes to other people. The home screen app has no address bar to copy them from. */
+import type { Stop } from '../routing/route.ts';
 import { element } from './dom.ts';
-import type { Stop } from './route.ts';
 
 /** The part of the address after the #, see openHash() in main.ts. */
 export const placeHash = (id: number) => `#${id}`;

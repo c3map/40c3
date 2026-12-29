@@ -1,5 +1,5 @@
-import type { Level, Location, Point } from './format.ts';
-import { isUnnamed } from './geo.ts';
+import type { Level, Location, Point } from '../venue/format.ts';
+import { isUnnamed } from '../venue/places.ts';
 
 /** Without accents, because the visitor does not have to know or type them. */
 const plain = (text: string) =>

@@ -2,9 +2,9 @@
 import type { Feature } from 'geojson';
 import type { GeoJSONSource, Map as MapLibre, MapMouseEvent } from 'maplibre-gl';
 import { checkEdits, type Edit } from '../../scripts/edits.ts';
-import { element } from '../../src/dom.ts';
-import { project, unproject, type EditKind, type Point, type Projection } from '../../src/format.ts';
-import { collection } from '../../src/geo.ts';
+import { element } from '../../src/ui/dom.ts';
+import { project, unproject, type EditKind, type Point, type Projection } from '../../src/venue/format.ts';
+import { collection } from '../../src/map/geo.ts';
 import { lastDirection, snap, square } from './snap.ts';
 
 const FILE = '/scripts/edits.geojson';
@@ -196,7 +196,7 @@ export async function createDrawing(o: DrawingOptions) {
 			cancel();
 			update();
 		},
-		/** For the map, like the ones of src/geo.ts. */
+		/** For the map, like the ones of src/map/geo.ts. */
 		features: (level: number) => here().map((e): Feature => ({
 			type: 'Feature', geometry: e.geometry, properties: { kind: `edit-${e.properties.kind}`, level, id: 0 },
 		})),

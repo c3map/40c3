@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decodePath, encodePath, project } from '../src/format.ts';
+import { decodePath, encodePath, project } from '../src/venue/format.ts';
 import { exactInverse, exactProjection, fitProjection } from '../scripts/projection.ts';
 
 // Copied from /api/v2/map/projection/

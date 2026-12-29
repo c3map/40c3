@@ -2,8 +2,8 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
-import { encodePath, LIGHT, type Category, type Location, type Paths, type Point, type Shape, type Status, type Tier, type Venue } from '../src/format.ts';
-import { inside } from '../src/geometry.ts';
+import { encodePath, LIGHT, type Category, type Location, type Paths, type Point, type Shape, type Status, type Tier, type Venue } from '../src/venue/format.ts';
+import { inside } from '../src/venue/geometry.ts';
 import { readBuildings, type Building } from './buildings.ts';
 import { checkEdits } from './edits.ts';
 import type { Network } from './network.ts';

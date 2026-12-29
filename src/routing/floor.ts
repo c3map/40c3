@@ -2,8 +2,8 @@
  * The open floor of a room as a grid, to find the way between tables. Halls are open spaces, so the direct way is
  * nearly always possible.
  */
-import type { Point } from './format.ts';
-import { inside, nearestOn } from './geometry.ts';
+import type { Point } from '../venue/format.ts';
+import { inside, nearestOn } from '../venue/geometry.ts';
 
 /** Size of a cell in metres. */
 const CELL = 0.5;

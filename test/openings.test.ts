@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Point } from '../src/format.ts';
+import type { Point } from '../src/venue/format.ts';
 import { roomBelow, type Opening, type Room } from '../scripts/openings.ts';
 
 const box = (left: number, bottom: number, right: number, top: number): Point[] =>

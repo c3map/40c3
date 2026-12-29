@@ -1,6 +1,6 @@
 /** Draws c3nav's map images on a canvas, always in the same view as our map. */
 import type { Map as MapLibre } from 'maplibre-gl';
-import { project, unproject, type Point, type Projection } from '../../src/format.ts';
+import { project, unproject, type Point, type Projection } from '../../src/venue/format.ts';
 import { sizeOf, tilesIn, zoomFor, type Tile } from './grid.ts';
 
 const HOUR = 3_600_000;

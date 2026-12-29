@@ -1,5 +1,5 @@
 import proj4 from 'proj4';
-import type { Point, Projection } from '../src/format.ts';
+import type { Point, Projection } from '../src/venue/format.ts';
 
 export interface C3navProjection {
 	proj4: string;

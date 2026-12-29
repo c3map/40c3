@@ -1,8 +1,8 @@
 /** Calculates routes in the browser, so that they also work offline. */
-import { decodePath, WAYS, type Location, type Point, type Venue, type Way } from './format.ts';
-import { mainLevel, surroundings } from './geo.ts';
+import { decodePath, WAYS, type Location, type Point, type Venue, type Way } from '../venue/format.ts';
+import { inside, nearestOn } from '../venue/geometry.ts';
+import { mainLevel, surroundings } from '../venue/places.ts';
 import { createFloor, type Floor, type Target, type Walk } from './floor.ts';
-import { inside, nearestOn } from './geometry.ts';
 import { planOf } from './plan.ts';
 
 /** Where a route starts or ends. */

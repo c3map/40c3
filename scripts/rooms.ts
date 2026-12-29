@@ -1,5 +1,5 @@
 /** Finds the places on the map that belong to the rooms of the schedule. */
-import type { Location } from '../src/format.ts';
+import type { Location } from '../src/venue/format.ts';
 
 /**
  * Rooms that have another name on the map, like { 'Name in the schedule': 868 }. The number is the one after the "#" in

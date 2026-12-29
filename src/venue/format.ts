@@ -16,7 +16,7 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-/** How early a label appears when zooming in, from first to last. src/style.ts sets the zoom levels. */
+/** How early a label appears when zooming in, from first to last. src/map/style.ts sets the zoom levels. */
 export const TIERS = ['hall', 'stage', 'major', 'habitat', 'toilet', 'small', 'project', 'minor'] as const;
 export type Tier = (typeof TIERS)[number];
 

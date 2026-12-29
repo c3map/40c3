@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CATEGORIES, type Location } from '../src/format.ts';
-import { createSearch } from '../src/search.ts';
-import { themes } from '../src/themes.ts';
+import { CATEGORIES, type Location } from '../src/venue/format.ts';
+import { createSearch } from '../src/ui/search.ts';
+import { themes } from '../src/map/themes.ts';
 
 const place = (id: number, en: string, more: Partial<Location> = {}): Location => ({ id, type: 'space', level: 2, tier: 'minor', en, ...more });
 const search = createSearch([

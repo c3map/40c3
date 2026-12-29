@@ -1,5 +1,5 @@
 /** Reads the schedule format of the CCC, see https://github.com/voc/schedule. */
-import type { Talk } from '../src/format.ts';
+import type { Talk } from '../src/venue/format.ts';
 
 export interface Session extends Omit<Talk, 'place'> {
 	/** Name of the room in the schedule. */

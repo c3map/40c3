@@ -1,6 +1,6 @@
 /** What one can see of the lower floors through the openings of a floor. */
-import { decodePath, LIGHT, type Path, type Point, type Shape, type Venue } from './format.ts';
-import { inside } from './geometry.ts';
+import { decodePath, LIGHT, type Path, type Point, type Shape, type Venue } from '../venue/format.ts';
+import { inside } from '../venue/geometry.ts';
 
 const PARTS = ['hall', 'room', 'ramp', 'area', 'obstacle', 'column', 'closed'] as const;
 /** "ground" is where the lower floor has nothing. "shade" covers the whole opening. */

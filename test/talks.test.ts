@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { placeFinder } from '../scripts/rooms.ts';
 import { sessions, type Schedule } from '../scripts/schedule.ts';
-import type { Talk } from '../src/format.ts';
-import { talksAt, timeOf } from '../src/talks.ts';
+import type { Talk } from '../src/venue/format.ts';
+import { talksAt, timeOf } from '../src/ui/talks.ts';
 
 const minutes = (date: string) => Date.parse(date) / 60_000;
 const talk = (place: number, start: string, length: number, title: string): Talk => ({ place, start: minutes(start), minutes: length, title, slug: title });

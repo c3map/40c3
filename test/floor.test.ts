@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createFloor, type FloorPlan } from '../src/floor.ts';
-import type { Point } from '../src/format.ts';
-import { inside } from '../src/geometry.ts';
+import { createFloor, type FloorPlan } from '../src/routing/floor.ts';
+import type { Point } from '../src/venue/format.ts';
+import { inside } from '../src/venue/geometry.ts';
 
 const box = (left: number, bottom: number, right: number, top: number): Point[] =>
 	[[left, bottom], [right, bottom], [right, top], [left, top], [left, bottom]];

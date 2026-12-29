@@ -2,7 +2,7 @@
  * Our own shapes in scripts/edits.geojson: closed rooms, walls and doors that c3nav does not give to guests, drawn by
  * hand after a look on site. The drawing mode of "npm run compare" writes the file, but any GeoJSON editor can do it.
  */
-import { EDIT_KINDS, type EditKind } from '../src/format.ts';
+import { EDIT_KINDS, type EditKind } from '../src/venue/format.ts';
 
 export interface Edit {
 	type: 'Feature';

@@ -1,6 +1,6 @@
 /** The current and the next talks and sessions, for the cards of the places. */
+import type { Talk, Venue } from '../venue/format.ts';
 import { element } from './dom.ts';
-import type { Talk, Venue } from './format.ts';
 
 const FAHRPLAN = 'https://fahrplan.events.ccc.de/congress/2026/fahrplan/';
 const HUB = 'https://events.ccc.de/congress/2026/hub/en/';

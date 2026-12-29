@@ -5,8 +5,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { chromium } from 'playwright';
-import { decodePath, project, type Point, type Venue } from '../src/format.ts';
-import { inside } from '../src/geometry.ts';
+import { decodePath, project, type Point, type Venue } from '../src/venue/format.ts';
+import { inside } from '../src/venue/geometry.ts';
 import { createCache } from '../tools/compare/cache.ts';
 import { sizeOf, tilesIn } from '../tools/compare/grid.ts';
 import { readBuildings } from './buildings.ts';

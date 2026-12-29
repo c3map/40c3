@@ -1,9 +1,9 @@
 /** Shows a route: the contents of the card, the lines on the map and the buttons where it changes floors. */
 import type { Feature } from 'geojson';
 import { Marker, type Map as MapLibre } from 'maplibre-gl';
+import type { Route, Stop } from '../routing/route.ts';
+import { project, type Level, type Point, type Projection } from '../venue/format.ts';
 import { element } from './dom.ts';
-import { project, type Level, type Point, type Projection } from './format.ts';
-import type { Route, Stop } from './route.ts';
 import { routeHash, shareButton } from './share.ts';
 
 export interface Trip {

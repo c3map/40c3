@@ -1,6 +1,6 @@
 /** Finds collected paths that do not fit the map, for example because c3nav has changed it since. */
-import { WAYS, type Point } from '../src/format.ts';
-import { inside, nearestOn } from '../src/geometry.ts';
+import { WAYS, type Point } from '../src/venue/format.ts';
+import { inside, nearestOn } from '../src/venue/geometry.ts';
 import type { Network } from './network.ts';
 
 export interface Room {

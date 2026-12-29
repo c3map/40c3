@@ -1,6 +1,6 @@
 /** Finds the floor on which a place really is, if c3nav lists it on a floor that has only an opening there. */
-import type { Point } from '../src/format.ts';
-import { inside } from '../src/geometry.ts';
+import type { Point } from '../src/venue/format.ts';
+import { inside } from '../src/venue/geometry.ts';
 
 /** Every polygon is an outline, followed by its holes, in metres. */
 type Polygons = Point[][][];

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Point } from '../src/format.ts';
+import type { Point } from '../src/venue/format.ts';
 import { isAllowed } from '../tools/compare/server.ts';
 import { snap, square } from '../tools/compare/snap.ts';
 

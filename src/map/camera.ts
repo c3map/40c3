@@ -1,4 +1,4 @@
-import { project, unproject, type Point, type Projection } from './format.ts';
+import { project, unproject, type Point, type Projection } from '../venue/format.ts';
 
 /** Space in pixels that the controls cover. */
 export interface Padding {

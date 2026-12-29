@@ -1,7 +1,7 @@
 /** The buildings on every floor, with their outlines from OpenStreetMap. */
 import { readFileSync } from 'node:fs';
-import type { Point } from '../src/format.ts';
-import { inside } from '../src/geometry.ts';
+import type { Point } from '../src/venue/format.ts';
+import { inside } from '../src/venue/geometry.ts';
 import { exactInverse } from './projection.ts';
 
 const parse = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));

@@ -1,5 +1,5 @@
-import type { Point } from '../../src/format.ts';
-import { nearestOn } from '../../src/geometry.ts';
+import type { Point } from '../../src/venue/format.ts';
+import { nearestOn } from '../../src/venue/geometry.ts';
 
 export interface Snapped {
 	point: Point;

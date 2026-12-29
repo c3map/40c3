@@ -1,8 +1,8 @@
 /** Collects what is known about the floor of a room. */
+import { decodePath, type Category, type Point, type Shape, type Venue } from '../venue/format.ts';
+import { inside } from '../venue/geometry.ts';
+import { mainLevel } from '../venue/places.ts';
 import type { FloorPlan } from './floor.ts';
-import { decodePath, type Category, type Point, type Shape, type Venue } from './format.ts';
-import { mainLevel } from './geo.ts';
-import { inside } from './geometry.ts';
 
 /** Square metres. Smaller rooms have walls that the map does not show. */
 const MIN_AREA = 500;

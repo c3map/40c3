@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Point } from '../src/format.ts';
+import type { Point } from '../src/venue/format.ts';
 import { areaOf, grow, paint, polygonsOf, seamsOf, type Mask } from '../scripts/vectorize.ts';
 
 const empty = (width = 200, height = 160): Mask => ({ width, height, data: new Uint8Array(width * height) });

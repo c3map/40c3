@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { checkEdits, formatEdits } from '../scripts/edits.ts';
-import { createFloor } from '../src/floor.ts';
-import type { Point } from '../src/format.ts';
+import { createFloor } from '../src/routing/floor.ts';
+import type { Point } from '../src/venue/format.ts';
 
 const shape = (kind: string, type: string, coordinates: unknown, level: unknown = '0') =>
 	({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { kind, level, note: 'seen on day 1' }, geometry: { type, coordinates } }] });

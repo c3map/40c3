@@ -4,7 +4,7 @@
  * With --accept, it adds the places to scripts/misfits.json. Do this after looking at them, if they do no harm.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { decodePath, type Shape, type Venue } from '../src/format.ts';
+import { decodePath, type Shape, type Venue } from '../src/venue/format.ts';
 import { findMisfits, withoutKnown, type Known, type Misfit, type Obstacle, type Room } from './misfits.ts';
 
 const PAGE = 'https://40c3.c3map.de/';

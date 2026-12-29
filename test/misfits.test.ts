@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Point } from '../src/format.ts';
+import type { Point } from '../src/venue/format.ts';
 import { findMisfits, withoutKnown, type Obstacle, type Room } from '../scripts/misfits.ts';
 import type { Network } from '../scripts/network.ts';
 

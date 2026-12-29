@@ -1,5 +1,5 @@
 import type { OsmOptions } from '@versatiles/style';
-import { CATEGORIES, type Category } from './format.ts';
+import { CATEGORIES, type Category } from '../venue/format.ts';
 import type { Pattern } from './patterns.ts';
 
 export type Mode = 'light' | 'dark';

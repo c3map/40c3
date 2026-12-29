@@ -18,7 +18,7 @@ export interface Network {
 	mapUpdate: string;
 	/** [id, room, x, y, altitude] */
 	nodes: [number, number, number, number, number][];
-	/** [from, to, way], see WAYS in src/format.ts */
+	/** [from, to, way], see WAYS in src/venue/format.ts */
 	edges: [number, number, number][];
 }
 

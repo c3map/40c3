@@ -1,7 +1,7 @@
 import { inlineSources, osm } from '@versatiles/style';
 import type { ExpressionSpecification, FillLayerSpecification, LayerSpecification, LineLayerSpecification, SourceSpecification, StyleSpecification, SymbolLayerSpecification } from 'maplibre-gl';
+import { CATEGORIES, type Tier } from '../venue/format.ts';
 import type { BelowPart } from './below.ts';
-import { CATEGORIES, type Tier } from './format.ts';
 import { mix, type Scheme } from './themes.ts';
 
 const TILE_SERVER = 'https://tiles.versatiles.org';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import type { Venue } from '../src/format.ts';
+import type { Venue } from '../src/venue/format.ts';
 
 const HOUR = 3_600_000;
 
@@ -25,7 +25,7 @@ test('an open page asks for the small status file every hour, and only loads the
 		fetch: load,
 	};
 	for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { value, configurable: true });
-	const { keepUpdated, lastUpdate, loadVenue } = await import('../src/data.ts');
+	const { keepUpdated, lastUpdate, loadVenue } = await import('../src/venue/data.ts');
 
 	let answer = () => {};
 	server.wait = new Promise((resolve) => (answer = resolve));

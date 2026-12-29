@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { belowShapes, clip, cut, triangles } from '../src/below.ts';
-import { encodePath, type Point, type Shape, type Venue } from '../src/format.ts';
+import { belowShapes, clip, cut, triangles } from '../src/map/below.ts';
+import { encodePath, type Point, type Shape, type Venue } from '../src/venue/format.ts';
 
 const area = (ring: Point[]) => Math.abs(ring.reduce((sum, [x, y], i) => sum + x * ring[(i + 1) % ring.length][1] - y * ring[(i + 1) % ring.length][0], 0)) / 2;
 const sum = (rings: Point[][]) => Math.round(rings.reduce((s, r) => s + area(r), 0) * 1000) / 1000;

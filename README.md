@@ -38,37 +38,59 @@ Offline use needs the production version: `npm run build && npx vite preview`.
 
 ## How it works
 
-| Step | File | Result |
-| --- | --- | --- |
-| Download | `scripts/fetch.ts` | API responses in `data/` |
-| Talks | `scripts/talks.ts` | `data/talks.json`: talks and sessions, from the [schedule](https://api.events.ccc.de/congress/2026/schedule.json) |
-| Halls | `scripts/halls.ts` | `scripts/halls.json`: outer walls of the halls and four neighbouring buildings from OpenStreetMap, renewed by hand with `npm run halls` |
-| Own shapes | `scripts/edits.geojson` | Closed rooms, walls and doors that we drew ourselves, see [below](#comparing-with-c3nav) |
-| Pack | `scripts/pack.ts` | `public/venue.json`: coordinates as centimetre differences; `public/status.json`: its version and the time of the last check |
-| Paths | `scripts/paths.ts` | `scripts/paths.json`: main paths for the directions, renewed by hand with `npm run paths` |
-| Path check | `scripts/check-paths.ts` | A list of paths that do not fit the map, without the known ones in `scripts/misfits.json` |
-| Icons | `scripts/icons.ts` | `src/icons.json`: only the symbols in use |
-| App icon | `scripts/app-icon.ts` | `public/icon-*.png`: from `public/icon.svg`, renewed by hand with `npm run app-icon` |
-| Link preview | `scripts/preview-image.ts` | `public/preview.png`: a picture of the map, renewed by hand with `npm run preview-image` |
-| Walls | `scripts/walls.ts` | `scripts/walls.geojson`: walls, unused buildings, doors and the floors of rooms, traced from c3nav's map images, renewed by hand with `npm run walls` |
-| Compare | `tools/compare/` | An internal page that shows differences to c3nav's images, see below |
-| Draw | `src/` | GeoJSON sources in MapLibre, one level at a time |
+| Step         | File                       | Result                                                                                                                                                |
+| ------------ | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Download     | `scripts/fetch.ts`         | API responses in `data/`                                                                                                                              |
+| Talks        | `scripts/talks.ts`         | `data/talks.json`: talks and sessions, from the [schedule](https://api.events.ccc.de/congress/2026/schedule.json)                                     |
+| Halls        | `scripts/halls.ts`         | `scripts/halls.json`: outer walls of the halls and four neighbouring buildings from OpenStreetMap, renewed by hand with `npm run halls`               |
+| Own shapes   | `scripts/edits.geojson`    | Closed rooms, walls and doors that we drew ourselves, see [below](#comparing-with-c3nav)                                                              |
+| Pack         | `scripts/pack.ts`          | `public/venue.json`: coordinates as centimetre differences; `public/status.json`: its version and the time of the last check                          |
+| Paths        | `scripts/paths.ts`         | `scripts/paths.json`: main paths for the directions, renewed by hand with `npm run paths`                                                             |
+| Path check   | `scripts/check-paths.ts`   | A list of paths that do not fit the map, without the known ones in `scripts/misfits.json`                                                             |
+| Icons        | `scripts/icons.ts`         | `src/map/icons.json`: only the symbols in use                                                                                                         |
+| App icon     | `scripts/app-icon.ts`      | `public/icon-*.png`: from `public/icon.svg`, renewed by hand with `npm run app-icon`                                                                  |
+| Link preview | `scripts/preview-image.ts` | `public/preview.png`: a picture of the map, renewed by hand with `npm run preview-image`                                                              |
+| Walls        | `scripts/walls.ts`         | `scripts/walls.geojson`: walls, unused buildings, doors and the floors of rooms, traced from c3nav's map images, renewed by hand with `npm run walls` |
+| Compare      | `tools/compare/`           | An internal page that shows differences to c3nav's images, see below                                                                                  |
+| Draw         | `src/`                     | GeoJSON sources in MapLibre, one level at a time                                                                                                      |
 
-- **Format:** described in `src/format.ts`. Raise its number after an incompatible change.
-- **Themes:** `src/themes.ts`. Every theme has a light and a dark scheme. A new entry in the list appears in the menu.
+- **Format:** described in `src/venue/format.ts`. Raise its number after an incompatible change.
+- **Themes:** `src/map/themes.ts`. Every theme has a light and a dark scheme. A new entry in the list appears in the menu.
   The tests check that its labels are readable.
 - **Places over an opening:** c3nav lists a few places on a floor that only has an opening there. `scripts/openings.ts`
   moves them to the floor below, and `npm run pack` lists them.
 - **Place categories and label tiers:** `scripts/pack.ts` assigns every place to a category, which sets its colour,
   and to a tier, which sets how early its label appears. The zoom levels of the tiers are in the `LABELS` table in
-  `src/style.ts`.
+  `src/map/style.ts`.
+
+## Code
+
+| Folder           | Content                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `src/main.ts`    | The page: connects everything below                                                                              |
+| `src/ui/`        | What visitors use: search, cards of places, directions, pins, talks, sharing, the menu for colours               |
+| `src/map/`       | How the map looks: style, themes, patterns, shapes and labels as GeoJSON, camera                                 |
+| `src/routing/`   | Routes: the network of paths, and the way across open floors                                                     |
+| `src/venue/`     | The data: its format, geometry, loading and updating, offline use                                                |
+| `scripts/`       | Everything that runs before publishing: download, tracing, checks, packing. Also the files that are kept by hand |
+| `tools/compare/` | The internal page for comparing with c3nav and drawing                                                           |
+| `test/`          | Tests, run with `npm test`                                                                                       |
+
+The folders depend on each other in one direction only: `ui` can use `map`, `routing` and `venue`, but not the other way
+round.
+
+### Dependency graph
+
+<!--- This chapter is generated automatically --->
+
+[![Dependency graph](docs/dependency-graph.svg)](docs/dependency-graph.svg?raw=true)
 
 ## Directions
 
-`src/route.ts` calculates routes in the browser, so they also work offline:
+`src/routing/route.ts` calculates routes in the browser, so they also work offline:
 
-- **Halls are open spaces.** `src/floor.ts` puts a grid with half-metre cells on the floor and looks for the shortest way
-  between the tables, with a preference for the aisles. `src/plan.ts` collects what is in the way.
+- **Halls are open spaces.** `src/routing/floor.ts` puts a grid with half-metre cells on the floor and looks for the shortest way
+  between the tables, with a preference for the aisles. `src/routing/plan.ts` collects what is in the way.
 - **Doors, stairs and small rooms** come from a network of known paths. It is based on 160 requests to c3nav's public
   route search (`scripts/paths.ts`), whose answers `scripts/network.ts` joins.
 
@@ -96,7 +118,7 @@ shape needs the properties `kind` (`closed` for an area, `wall` or `door` for a 
 ## On the home screen
 
 Safari on iPhones never hides its bars completely. Added to the home screen, the map opens like an app, without them.
-`public/manifest.webmanifest` describes this app, and `src/install.ts` explains the steps to visitors with an iPhone. The app
+`public/manifest.webmanifest` describes this app, and `src/ui/install.ts` explains the steps to visitors with an iPhone. The app
 does not share its storage with Safari, so it needs a connection when it is opened for the first time.
 
 ## Updates

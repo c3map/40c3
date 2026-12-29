@@ -1,8 +1,8 @@
 /** A position that a visitor marks on the map and can send to others as a link. */
 import { Marker, type Map as MapLibre, type MapMouseEvent, type MapTouchEvent } from 'maplibre-gl';
+import type { Stop } from '../routing/route.ts';
+import { project, type Projection } from '../venue/format.ts';
 import { element } from './dom.ts';
-import { project, type Projection } from './format.ts';
-import type { Stop } from './route.ts';
 import { pinHash, shareButton } from './share.ts';
 
 export interface Pin {
