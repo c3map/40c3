@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '17 * * * *' # hourly, but not at the full hour, when GitHub is busiest
   workflow_dispatch:
+    inputs:
+      hourly:
+        description: Only bring new data, without the tests for new code
+        type: boolean
+        default: false
 
 permissions:
   contents: write # only to keep the newest data of c3nav in map/c3nav/
@@ -15,6 +20,9 @@ permissions:
 
 concurrency:
   group: pages
+
+env:
+  HOURLY: ${{ github.event_name == 'schedule' || inputs.hourly }}
 
 jobs:
   deploy:
@@ -58,7 +66,7 @@ jobs:
           npm run build
       # Only for new code or data from people. The hourly update stays fast, and only brings new data of c3nav.
       - name: Test the page in browsers
-        if: github.event_name != 'schedule'
+        if: env.HOURLY != 'true'
         run: bash .github/test-browser.sh
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
@@ -139,3 +147,22 @@ jobs:
           git commit -m "Update c3nav's map to $(jq -r .mapUpdate map/c3nav/map.json)"
           git pull --rebase
           git push
+
+  # Also after a failure, so that the next update can succeed. See next-update.yml.
+  next:
+    needs: deploy
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Prepare the next update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wait in 10 30 60 0; do
+            if gh workflow run next-update.yml -R "$GITHUB_REPOSITORY" --ref main; then exit; fi
+            sleep $wait
+          done
+          exit 1

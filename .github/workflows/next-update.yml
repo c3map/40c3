@@ -1,0 +1,36 @@
+name: Next update
+
+# GitHub's own schedule does not work reliably in new repositories. So every update starts this workflow, which waits for an
+# hour and starts the next update. The wait is the timer of the environment "hourly" in the settings of the repository.
+# Nothing runs meanwhile. To stop the chain, cancel the waiting run and disable this workflow.
+on: workflow_dispatch
+
+permissions:
+  actions: write # to start the update
+
+# A newer update replaces the waiting run, so there is only one chain.
+concurrency:
+  group: next-update
+  cancel-in-progress: true
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: hourly
+    steps:
+      - name: Start the update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Without the timer, one update would follow the other without a break, and all of them ask c3nav's server.
+          created=$(gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --json createdAt --jq .createdAt || date -u -d '1 hour ago' +%FT%TZ)
+          if [ $(($(date +%s) - $(date -d "$created" +%s))) -lt 3000 ]; then
+            echo '::error::The environment "hourly" in the settings of the repository needs a wait timer of 60 minutes.'
+            exit 1
+          fi
+          for wait in 20 60 180 0; do
+            if gh workflow run deploy.yml -R "$GITHUB_REPOSITORY" --ref main -f hourly=true; then exit; fi
+            sleep $wait
+          done
+          exit 1

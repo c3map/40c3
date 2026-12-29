@@ -153,7 +153,12 @@ last time, not the time of its last change.
 the newest map and talks. In the settings of the repository, the source of GitHub Pages has to be
 "GitHub Actions", and the custom domain is `40c3.c3map.de`. If c3nav has changed its map, the hourly run commits the new
 data in `map/c3nav/`, so its history shows what was changed and when. `npm run data` changes the same files on your
-computer. If `git pull` complains about them, `git checkout map/c3nav` discards your copy. GitHub pauses the hourly runs if a public repository has no activity for 60 days.
+computer. If `git pull` complains about them, `git checkout map/c3nav` discards your copy.
+
+GitHub's own schedule does not work reliably in new repositories. So every run also starts `.github/workflows/next-update.yml`,
+which waits for an hour and starts the next one. The wait is the timer of the environment `hourly` in the settings of the
+repository. If GitHub's schedule works as well, its runs restart the timer. GitHub pauses the schedule if a public repository
+has no activity for 60 days.
 
 ## Limits
 

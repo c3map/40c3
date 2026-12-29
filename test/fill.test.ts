@@ -85,7 +85,7 @@ test('a wall around a hall that is cut at an opening is filled correctly', () =>
 });
 
 // A new map must not stop the hourly update, so this only runs when the code changes.
-const skip = !existsSync(VENUE) ? 'needs "npm run data"' : process.env.GITHUB_EVENT_NAME === 'schedule' && 'not in the hourly update';
+const skip = !existsSync(VENUE) ? 'needs "npm run data"' : process.env.HOURLY === 'true' && 'not in the hourly update';
 test('no shape on any floor covers more than it should', { skip }, () => {
 	const venue: Venue = JSON.parse(readFileSync(VENUE, 'utf8'));
 	const shapes = [shapeFeatures(venue), ...venue.levels.filter((l) => !l.parent).map((l) => belowFeatures(venue, l.id))]
