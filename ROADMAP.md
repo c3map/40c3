@@ -1,5 +1,20 @@
 # Later versions
 
+## Viewer and editor
+
+A page of its own for looking at the data in `map/` and changing it: points, areas and the paths for the directions. It
+stays separate, so that the map does not get larger for visitors.
+
+## An easy way for contributions
+
+From a change to a tested pull request, whether someone edits a line on GitHub, uses the editor, or works with QGIS.
+
+## Smaller downloads
+
+- **Own background map:** extract the tiles around the venue with VersaTiles, keep only what our `style.json` uses, and
+  serve them with the page. Now they come from `tiles.versatiles.org`: about 1 MB, of which the map does not use at least 23 %.
+- **Talks in a file of their own:** now, a single changed talk loads the whole map again.
+
 ## Step-free routes
 
 Routes avoid elevators, like c3nav's default. A switch for step-free routes needs the paths to all elevators and ramps,

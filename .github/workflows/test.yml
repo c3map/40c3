@@ -31,9 +31,7 @@ jobs:
       - name: Build the page
         run: npm run build
       - name: Test the page in browsers
-        run: |
-          npx playwright install --with-deps --only-shell chromium webkit
-          npx playwright test
+        run: bash .github/test-browser.sh
       - name: Keep the report
         if: failure()
         uses: actions/upload-artifact@v7
