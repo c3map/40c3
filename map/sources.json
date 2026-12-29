@@ -1,7 +1,7 @@
 {
 	"walls/traced.geojsonl": {
 		"source": "Traced from the public map images of https://40c3.c3nav.de/, not from its API, with \"npm run walls\"",
-		"mapUpdate": "bj3_tqrk2e"
+		"mapUpdate": "blh_tqtpzd"
 	},
 	"walls/halls.geojsonl": {
 		"source": "© OpenStreetMap contributors (ODbL), with \"npm run halls\""
