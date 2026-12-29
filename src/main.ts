@@ -3,6 +3,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { keepNear, minZoom, paddingFor, viewOf } from './camera.ts';
+import { closeCredits } from './credits.ts';
 import { keepUpdated, lastUpdate, loadVenue } from './data.ts';
 import { floorButtons, routeFeatures, tripCard, type Trip } from './directions.ts';
 import { element } from './dom.ts';
@@ -499,6 +500,7 @@ async function start(): Promise<void> {
 		remember();
 	});
 	showMessage('');
+	closeCredits(map);
 	showInstallHint($('panel'));
 
 	keepUpdated(loaded, async (venue) => {
