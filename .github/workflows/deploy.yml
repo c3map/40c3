@@ -11,6 +11,10 @@ on:
         description: Only bring new data, without the tests for new code
         type: boolean
         default: false
+      repeat:
+        description: Repeats an update that did not get live, so it is not repeated again
+        type: boolean
+        default: false
 
 permissions:
   contents: write # only to keep the newest data of c3nav in map/c3nav/
@@ -31,6 +35,8 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      missing: ${{ steps.live.outputs.missing }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -135,7 +141,7 @@ jobs:
           Our corrections still apply. Compare them with the new data in \`map/c3nav/\`, and delete the ones that are no longer needed. Close this issue afterwards.
           END
 
-      # Last, because the step above compares the new data with the last commit. If anything fails before, the next run
+      # After the steps above, because they compare the new data with the last commit. If anything fails before, the next run
       # repeats everything. A commit from here does not start another run.
       - name: Keep the new data of c3nav
         if: github.ref == 'refs/heads/main'
@@ -147,6 +153,24 @@ jobs:
           git commit -m "Update c3nav's map to $(jq -r .mapUpdate map/c3nav/map.json)"
           git pull --rebase
           git push
+
+      # GitHub sometimes reports success, but still serves the old page. It is unclear why, see
+      # https://github.com/actions/deploy-pages/issues/383. The job "next" repeats the update then, but only once, because
+      # every update asks c3nav's server.
+      - name: Look for the new data on the live page
+        id: live
+        if: ${{ !cancelled() && steps.deployment.outcome == 'success' }}
+        env:
+          PAGE: ${{ steps.deployment.outputs.page_url }}
+          REPEAT: ${{ inputs.repeat }}
+        run: |
+          if bash .github/is-live.sh "$PAGE" dist/status.json; then exit; fi
+          if [ "$REPEAT" = true ]; then
+            echo '::error::GitHub does not serve the new page, also not after a second update.'
+            exit 1
+          fi
+          echo '::warning::GitHub does not serve the new page. The update is repeated.'
+          echo "missing=true" >> "$GITHUB_OUTPUT"
 
   # Also after a failure, so that the next update can succeed. See next-update.yml.
   next:
@@ -160,7 +184,14 @@ jobs:
       - name: Prepare the next update
         env:
           GH_TOKEN: ${{ github.token }}
+          MISSING: ${{ needs.deploy.outputs.missing }}
         run: |
+          if [ "$MISSING" = true ]; then
+            # A run that already waits publishes the page anyway, and a new one would replace it. This run has already tested
+            # the code, so the repetition does not have to.
+            waiting=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy.yml --json status --jq 'map(select(.status == "pending" or .status == "queued")) | length') || true
+            if [ "$waiting" = 0 ] && gh workflow run deploy.yml -R "$GITHUB_REPOSITORY" --ref main -f hourly=true -f repeat=true; then exit; fi
+          fi
           for wait in 10 30 60 0; do
             if gh workflow run next-update.yml -R "$GITHUB_REPOSITORY" --ref main; then exit; fi
             sleep $wait

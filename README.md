@@ -160,6 +160,10 @@ which waits for an hour and starts the next one. The wait is the timer of the en
 repository. If GitHub's schedule works as well, its runs restart the timer. GitHub pauses the schedule if a public repository
 has no activity for 60 days.
 
+Now and then, GitHub Pages reports success, but still serves the old page. So every run compares the live `status.json` with
+the new one. If it is still the old one after three minutes, the update is repeated once. If that does not help either, the
+run fails, and the next one starts an hour later.
+
 ## Limits
 
 - **Walls can be outdated.** The hourly update does not renew walls, doors and the shapes of rooms. This needs
