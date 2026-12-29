@@ -25,9 +25,13 @@ function watch(page: Page): string[] {
 	return asked;
 }
 
+/** Until the page knows how old the map is, it does not start another check. */
+const firstCheck = (page: Page) => expect(page.locator('#status')).toContainText('Mon 11:50');
+
 test('the map is only loaded again if it has changed', async ({ page, context }) => {
 	const asked = watch(page);
 	await open(page);
+	await firstCheck(page);
 	expect(asked.toSorted()).toEqual(['status', 'venue']);
 
 	asked.length = 0;
@@ -57,6 +61,7 @@ test('the map is only loaded again if it has changed', async ({ page, context })
 
 test('an open page gets the new map without moving', async ({ page, context }) => {
 	await open(page, BOOTH.id);
+	await firstCheck(page);
 	const before = await settled(page);
 	await context.route('**/status.json', (route) => route.fulfill({ json: { version: 'later', checkedAt: new Date(NOW + HOUR).toISOString() } }));
 	await context.route('**/venue.json', (route) => route.fulfill({ contentType: 'application/json', body: LATER }));

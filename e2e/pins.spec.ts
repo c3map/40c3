@@ -1,4 +1,4 @@
-import { button, card, expect, floor, hashOf, open, pixelOf, ready, reload, settled, tapAt, test, title } from './fixtures.ts';
+import { button, card, expect, floor, hashOf, open, pixelOf, ready, reload, settled, tapAt, tapPlace, test, title } from './fixtures.ts';
 import { BOOTH, CAFE } from './venue.ts';
 
 const marker = '.maplibregl-marker';
@@ -27,16 +27,15 @@ test('the button sets a pin', async ({ page }) => {
 
 test('setting a pin can be cancelled', async ({ page }) => {
 	await open(page, CAFE.id);
-	const position = await pixelOf(page, CAFE);
+	await button(page, 'Close').first().click();
 	await button(page, 'Set a pin').click();
 	await button(page, 'Set a pin').click();
 	await expect(page.locator('#message')).toBeHidden();
 	await button(page, 'Set a pin').click();
 	await page.keyboard.press('Escape');
 	await expect(page.locator('#message')).toBeHidden();
-	await tapAt(page, position);
+	await tapPlace(page, CAFE);
 	await expect(page.locator(marker)).toHaveCount(0);
-	await expect(title(page)).toHaveText(CAFE.name);
 });
 
 test('a shared pin opens at the same position and survives a reload', async ({ page }) => {

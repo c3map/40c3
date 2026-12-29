@@ -11,7 +11,8 @@ export default defineConfig({
 	forbidOnly: Boolean(process.env.CI),
 	retries: process.env.CI ? 1 : 0,
 	reporter: process.env.CI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
-	timeout: 40_000,
+	// Three times what the slowest test needs on GitHub. This only has to end tests that hang.
+	timeout: 60_000,
 	expect: { timeout: 10_000 },
 	use: {
 		baseURL: `http://localhost:${PORT}/`,

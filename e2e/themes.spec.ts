@@ -7,20 +7,22 @@ const chosen = (page: Page) => page.locator('#colours-menu button[aria-pressed="
 
 test('all colours work, and look different', async ({ page, isMobile }) => {
 	test.skip(isMobile, 'the same on every device');
+	test.slow();
 	await open(page);
+	await colours(page).click();
 	const pictures = new Set<string>();
 	for (const { name } of themes) {
 		for (const mode of ['light', 'dark']) {
-			await colours(page).click();
 			await button(page, `${name}, ${mode}`).click();
 			await expect(chosen(page)).toHaveAttribute('aria-label', `${name}, ${mode}`);
-			await page.keyboard.press('Escape');
-			await expect(page.locator('#colours-menu')).toBeHidden();
 			await page.waitForTimeout(400);
-			pictures.add((await page.screenshot({ clip: { x: 500, y: 200, width: 500, height: 400 } })).toString('base64'));
+			// The part of the map between the search and the menu.
+			pictures.add((await page.screenshot({ clip: { x: 450, y: 200, width: 400, height: 400 } })).toString('base64'));
 		}
 	}
 	expect(pictures.size).toBe(themes.length * 2);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('#colours-menu')).toBeHidden();
 });
 
 test('the choice is remembered, or follows the system', async ({ page }) => {

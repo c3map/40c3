@@ -1,4 +1,4 @@
-import { button, card, expect, floor, hashOf, open, pixelOf, ready, reload, settled, tapAt, test, title } from './fixtures.ts';
+import { button, card, expect, floor, hashOf, open, pixelOf, ready, reload, settled, tapAt, tapPlace, test, title } from './fixtures.ts';
 import { BOOTH, FLOORS } from './venue.ts';
 
 test('the map opens and says how old it is', async ({ page }) => {
@@ -16,19 +16,19 @@ test('a link opens a place, and a tap on its symbol, too', async ({ page }) => {
 	await open(page, BOOTH.id);
 	await expect(title(page)).toHaveText(BOOTH.name);
 	await expect(card(page)).toContainText(`Subtitle of ${BOOTH.name}`);
-	const position = await pixelOf(page, BOOTH);
 	await button(page, 'Close').first().click();
 	await expect(card(page)).toBeHidden();
 	expect(hashOf(page)).toBe('');
-	await tapAt(page, position);
-	await expect(title(page)).toHaveText(BOOTH.name);
+	await tapPlace(page, BOOTH);
 	expect(hashOf(page)).toBe(`#${BOOTH.id}`);
 });
 
 test('the floor can be changed', async ({ page }) => {
 	await open(page, BOOTH.id);
-	const position = await pixelOf(page, BOOTH);
 	await button(page, 'Close').first().click();
+	await tapPlace(page, BOOTH);
+	await button(page, 'Close').first().click();
+	const position = await pixelOf(page, BOOTH);
 	const symbol = async () => (await page.screenshot({ clip: { x: position.x - 15, y: position.y - 15, width: 30, height: 30 } })).toString('base64');
 	const before = await symbol();
 	await page.locator('#levels').getByText('1', { exact: true }).click();

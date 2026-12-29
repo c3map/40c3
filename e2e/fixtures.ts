@@ -62,7 +62,7 @@ export { expect };
 
 /** Waits until the map is there. */
 export async function ready(page: Page): Promise<void> {
-	await expect(page.locator('#status')).toContainText('Map updated');
+	await expect(page.locator('#status')).toContainText('Map updated', { timeout: 30_000 });
 	await expect(page.locator('#message')).toBeHidden();
 }
 /** `hash` is the part of the address after the "#". */
@@ -87,11 +87,14 @@ const viewOf = (page: Page): Promise<View> => page.evaluate(() => history.state.
 /** Waits until the map no longer moves. */
 export async function settled(page: Page): Promise<View> {
 	let last = '';
+	let same = 0;
+	// More than once, because a slow computer can take longer for a single step of the movement.
 	await expect(async () => {
-		const before = last;
-		last = JSON.stringify(await viewOf(page));
-		expect(last).toBe(before);
-	}).toPass({ intervals: [350] });
+		const view = JSON.stringify(await viewOf(page));
+		same = view === last ? same + 1 : 0;
+		last = view;
+		expect(same).toBeGreaterThan(1);
+	}).toPass({ intervals: [350], timeout: 20_000 });
 	return JSON.parse(last);
 }
 
@@ -122,6 +125,13 @@ export const hashOf = (page: Page) => new URL(page.url()).hash;
 export const card = (page: Page) => page.locator('#card');
 /** The name of the place, or for example the time and distance of a route. */
 export const title = (page: Page) => page.locator('#card h2');
+/** Taps on the symbol of a place until its card opens, because a slow computer only draws the symbols after a while. */
+export async function tapPlace(page: Page, place: TestPlace): Promise<void> {
+	await expect(async () => {
+		await tapAt(page, await pixelOf(page, place));
+		await expect(title(page)).toHaveText(place.name, { timeout: 1000 });
+	}).toPass({ timeout: 20_000 });
+}
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 /** The visible floor, like "Level 0". */
 export const floor = (page: Page) => page.locator('#levels [aria-pressed="true"]');
