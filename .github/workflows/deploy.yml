@@ -56,6 +56,12 @@ jobs:
         run: |
           npm test
           npm run build
+      # Only for new code or data from people. The hourly update stays fast, and only brings new data of c3nav.
+      - name: Test the page in browsers
+        if: github.event_name != 'schedule'
+        run: |
+          npx playwright install --with-deps --only-shell chromium webkit
+          npx playwright test
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -16,7 +16,8 @@ called "GeoJSON, newline delimited" or "GeoJSONSeq".
 `sources.json` says where the files of the scripts come from, and for which version of c3nav's map they were made.
 
 **Your changes go into `edits.geojsonl`** in one of the folders. Other files with the ending `.geojsonl` work as well, for
-example one for a hall. `npm run pack` applies all of them to c3nav's data, and says which line has a mistake.
+example one for a hall. `npm run pack` applies all of them to c3nav's data, and says which line has a mistake. GitHub checks
+the same for every pull request, and also tries the map with your changes in a browser. Nothing goes online before that.
 
 ## Correct something
 

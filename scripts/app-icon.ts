@@ -1,7 +1,7 @@
 /** Renders public/icon.svg in the sizes that home screens need. Only necessary after a change of the icon. */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const svg = readFileSync(new URL('icon.svg', PUBLIC), 'utf8');

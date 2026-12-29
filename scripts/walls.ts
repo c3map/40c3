@@ -5,7 +5,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { decodePath, project, type Point, type Venue } from '../src/venue/format.ts';
 import { inside } from '../src/venue/geometry.ts';
 import { createCache } from '../tools/compare/cache.ts';

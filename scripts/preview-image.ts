@@ -1,7 +1,7 @@
 /** Renders the picture for link previews from the real map. Only necessary after visible changes of the map. */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { themes } from '../src/map/themes.ts';
 

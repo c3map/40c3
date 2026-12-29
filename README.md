@@ -76,10 +76,31 @@ Offline use needs the production version: `npm run build && npx vite preview`.
 | `map/`           | The data of the map, which everybody can correct and extend: [how it works](map/README.md)         |
 | `scripts/`       | Everything that runs before publishing: download, tracing, checks, packing                         |
 | `tools/compare/` | The internal page for comparing with c3nav and drawing                                             |
-| `test/`          | Tests, run with `npm test`                                                                         |
+| `test/`          | Tests of the code and the data, run with `npm test`                                                |
+| `e2e/`           | Tests of the page in real browsers, see [below](#tests)                                            |
 
 The folders depend on each other in one direction only: `ui` can use `map`, `routing` and `venue`, but not the other way
 round.
+
+### Tests
+
+```sh
+npm run check                              # the types
+npm test                                   # the code and the data
+npx playwright install chromium webkit     # once, downloads the browsers
+npm run test:browser                       # the page as visitors use it
+```
+
+`e2e/` opens the finished page in Chromium with a large window, and in the engine of Safari as an iPhone. It searches, opens
+places and links, asks for directions, sets pins, changes the colours, goes offline and checks that nothing overlaps on
+small screens. After a first run, `npx playwright test pins` only runs the tests in `e2e/pins.spec.ts`, and `--ui` shows
+what happens.
+
+These tests always get the same data: the map in this repository, a few invented places and talks (`e2e/venue.ts`), and an
+empty street map. A test fails if the page asks c3nav or any other server for something, or reports an error. They only use
+the invented places, because c3nav can rename or remove the others at any time.
+
+GitHub runs all tests for every pull request, and again before publishing. The hourly update skips those in the browser.
 
 ### Dependency graph
 

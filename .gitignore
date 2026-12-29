@@ -3,3 +3,5 @@ dist/
 data/
 public/venue.json
 public/status.json
+test-results/
+playwright-report/
