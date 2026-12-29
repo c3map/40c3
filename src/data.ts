@@ -2,7 +2,7 @@ import type { Status, Venue } from './format.ts';
 
 const VENUE_URL = () => new URL('venue.json', document.baseURI).href;
 const STATUS_URL = () => new URL('status.json', document.baseURI).href;
-// All projects on the same github.io domain share their storage, hence the prefix.
+// The prefix is from the first address on github.io, where all projects of a user share their storage.
 const CACHE = '40c3nav-venue';
 const CHECKED_KEY = '40c3nav-checked';
 const UPDATED_KEY = '40c3nav-updated';

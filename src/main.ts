@@ -407,7 +407,7 @@ async function start(): Promise<void> {
 
 	function drawStatus(): void {
 		const time = lastUpdate(data.venue).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-		const source = element('a', 'GitHub', { href: 'https://github.com/michaelkreil/40c3nav', target: '_blank', rel: 'noopener' });
+		const source = element('a', 'GitHub', { href: 'https://github.com/c3map/40c3', target: '_blank', rel: 'noopener' });
 		$('status').replaceChildren(`Map updated ${time} · ${navigator.onLine ? '' : 'offline · '}`, source);
 	}
 	window.addEventListener('online', drawStatus);

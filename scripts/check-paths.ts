@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { decodePath, type Shape, type Venue } from '../src/format.ts';
 import { findMisfits, withoutKnown, type Known, type Misfit, type Obstacle, type Room } from './misfits.ts';
 
-const PAGE = 'https://michaelkreil.github.io/40c3nav/';
+const PAGE = 'https://40c3.c3map.de/';
 /** An issue with more places would not be read anyway. */
 const MOST = 30;
 const KNOWN = new URL('misfits.json', import.meta.url);

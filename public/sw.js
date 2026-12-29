@@ -4,7 +4,7 @@
  * "kept" holds what the page asked for: the app itself and the base map around the venue.
  * "seen" holds other parts of the base map that were looked at, up to a limit.
  */
-// All projects on the same github.io domain share their storage, hence the prefix.
+// The prefix is from the first address on github.io, where all projects of a user share their storage.
 const KEPT = '40c3nav-kept';
 const SEEN = '40c3nav-seen';
 const SEEN_LIMIT = 300;

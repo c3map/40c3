@@ -1,9 +1,10 @@
-# 40c3nav
+# 40C3 Map
 
 An unofficial vector map of the 40C3 venue. It takes the data from the public [c3nav](https://40c3.c3nav.de/) API,
 packs it into one small file and draws it with MapLibre. After the first visit, it also works offline.
 
-**Open the map: <https://michaelkreil.github.io/40c3nav/>**
+**Open the map: <https://40c3.c3map.de/>**, or in short <https://c3map.de/>, which
+[forwards](https://github.com/c3map/c3map.de) to the current map.
 
 ## What it adds to c3nav
 
@@ -106,7 +107,7 @@ last time, not the time of its last change.
 
 `.github/workflows/deploy.yml` publishes the site on GitHub Pages after every push to `main` and once an hour, with
 the newest map and talks. In the settings of the repository, the source of GitHub Pages has to be
-"GitHub Actions". GitHub pauses the hourly runs if a public repository has no activity for 60 days.
+"GitHub Actions", and the custom domain is `40c3.c3map.de`. GitHub pauses the hourly runs if a public repository has no activity for 60 days.
 
 ## Limits
 
