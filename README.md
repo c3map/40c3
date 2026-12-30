@@ -84,7 +84,7 @@ Offline use needs the production version: `npm run build && npx vite preview`.
 | `map/`           | The data of the map, which everybody can correct and extend: [how it works](map/README.md)         |
 | `scripts/`       | Everything that runs before publishing: download, tracing, checks, packing                         |
 | `tools/compare/` | The internal page for comparing with c3nav and drawing                                             |
-| `tools/editor/`  | Gives the editor the files of `map/`, and saves new places while developing                        |
+| `tools/editor/`  | Gives the editor the files of `map/`, and saves changes while developing                           |
 | `test/`          | Tests of the code and the data, run with `npm test`                                                |
 | `e2e/`           | Tests of the page in real browsers, see [below](#tests)                                            |
 
@@ -101,7 +101,7 @@ npm run test:browser                       # the page as visitors use it
 ```
 
 `e2e/` opens the finished page in Chromium with a large window, and in the engine of Safari as an iPhone. It searches, opens
-places and links, asks for directions, sets pins, changes the colours, goes offline, adds places in the editor and checks
+places and links, asks for directions, sets pins, changes the colours, goes offline, adds places and changes paths in the editor, and checks
 that nothing overlaps on small screens. After a first run, `npx playwright test pins` only runs the tests in `e2e/pins.spec.ts`, and `--ui` shows
 what happens.
 
@@ -111,9 +111,9 @@ the invented places, because c3nav can rename or remove the others at any time.
 
 GitHub runs all tests for every pull request, and again before publishing. The hourly update skips those in the browser.
 
-### Places from the editor
+### Changes from the editor
 
-The editor has no server. It opens a new issue on GitHub that already contains the lines for `map/places/`.
+The editor has no server. It opens a new issue on GitHub that already contains the lines for `map/`.
 `.github/workflows/proposal.yml` reads them with `scripts/propose.ts`, runs all tests, opens a pull request and answers in the
 issue. Whoever changes the issue gets a new result. After one pull request is merged, the workflow renews the others, because
 they add lines at the same place.

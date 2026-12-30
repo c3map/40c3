@@ -2,9 +2,11 @@
  * The network of paths for the directions. c3nav's answers to route requests are joined into connections, which become the
  * lines of map/routes/collected.geojsonl, and all lines in map/routes/ become a network again.
  */
-import { WAYS, type Point } from '../src/venue/format.ts';
+import { WAYS, type Paths, type Point, type Venue } from '../src/venue/format.ts';
+import { mainLevel } from '../src/venue/places.ts';
 import type { Line } from './lines.ts';
 import type { PathLine } from './map.ts';
+import { outlinesOf, roomAt } from './openings.ts';
 
 /** The part of c3nav's answer that is used here. */
 export interface RouteAnswer {
@@ -81,14 +83,26 @@ export interface Surroundings {
 	/** The floor that a level between two floors belongs to. */
 	floorOf(level: number): number;
 	altitudeOf(level: number): number;
-	problem(text: string): void;
+	/** `id` is the one of the line. */
+	problem(text: string, id: number | string): void;
+}
+/** The same from the packed map. */
+export function surroundingsOf(venue: Venue, levels: { id: number; altitude: number }[]): Omit<Surroundings, 'problem'> {
+	const outlines = outlinesOf(venue);
+	const floorOf = (level: number) => mainLevel(venue, level);
+	return {
+		floorOf,
+		roomAt: (point, level) => roomAt(point, level, outlines, floorOf)?.id,
+		altitudeOf: (level) => levels.find((l) => l.id === level)?.altitude ?? 0,
+	};
 }
 
-/** Joins lines where their ends meet. */
-export function networkOf(lines: PathLine[], { roomAt, floorOf, altitudeOf, problem }: Surroundings): Network {
+/** Joins lines where their ends meet. `origins` are the ids of the lines that the edges come from. */
+export function networkOf(lines: PathLine[], { roomAt, floorOf, altitudeOf, problem }: Surroundings): Network & { origins: (number | string)[] } {
 	const nodes = new Map<number | string, Network['nodes'][number]>();
 	const floors = new Map<number | string, number>();
 	const edges: Network['edges'] = [];
+	const origins: (number | string)[] = [];
 	const add = (node: Network['nodes'][number], level: number) => {
 		nodes.set(node[0], node);
 		floors.set(node[0], floorOf(level));
@@ -104,6 +118,7 @@ export function networkOf(lines: PathLine[], { roomAt, floorOf, altitudeOf, prob
 			return add([Number(id), line.rooms![i], x, y, z], levels[i]);
 		});
 		edges.push([from, to, WAYS.indexOf(line.kind as typeof WAYS[number])]);
+		origins.push(line.id);
 	}
 	const sorted = [...nodes.values()].sort((a, b) => Number(a[0]) - Number(b[0]));
 
@@ -120,7 +135,7 @@ export function networkOf(lines: PathLine[], { roomAt, floorOf, altitudeOf, prob
 			if (near) return near.id;
 			const room = (i === 0 ? line.rooms?.[0] : i === coordinates.length - 1 ? line.rooms?.at(-1) : undefined) ?? roomAt([x, y], levels[i]);
 			if (room === undefined) {
-				problem(`map/routes/: point ${i + 1} of ${name} is not in a room.`);
+				problem(`map/routes/: point ${i + 1} of ${name} is not in a room.`, name);
 				return undefined;
 			}
 			const id = `${name}/${i + 1}`;
@@ -129,8 +144,21 @@ export function networkOf(lines: PathLine[], { roomAt, floorOf, altitudeOf, prob
 		});
 		ids.slice(1).forEach((to, i) => {
 			const from = ids[i];
-			if (from !== undefined && to !== undefined && from !== to) edges.push([from, to, WAYS.indexOf(line.kind as typeof WAYS[number])]);
+			if (from === undefined || to === undefined || from === to) return;
+			edges.push([from, to, WAYS.indexOf(line.kind as typeof WAYS[number])]);
+			origins.push(name);
 		});
 	});
-	return { nodes: sorted, edges };
+	return { nodes: sorted, edges, origins };
+}
+
+/** For the browser, without rooms that no longer exist. */
+export function packNetwork(network: Network, hasRoom: (id: number) => boolean): Paths {
+	const nodes = network.nodes.filter(([, room]) => hasRoom(room));
+	const index = new Map(nodes.map(([id], i) => [id, i]));
+	const inCentimetres = (v: number) => Math.round(v * 100);
+	return {
+		points: nodes.map(([, room, x, y, z]) => [room, inCentimetres(x), inCentimetres(y), inCentimetres(z)]),
+		links: network.edges.filter(([a, b]) => index.has(a) && index.has(b)).map(([a, b, way]) => [index.get(a)!, index.get(b)!, way]),
+	};
 }

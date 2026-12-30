@@ -20,8 +20,10 @@ import { createSearch } from '../ui/search.ts';
 import { decodePath, project, unproject, type Location, type Point, type Venue } from '../venue/format.ts';
 import { mainLevel } from '../venue/places.ts';
 import { categoryCard, draftCard, objectCard, positionCard, sendCard, startCard } from './cards.ts';
-import { issueFor, loadDrafts, previewOf, storeDrafts, type Draft } from './drafts.ts';
+import { changeOf, loadDrafts, previewOf, storeDrafts, type Draft } from './drafts.ts';
 import { geometryOf, objectsAt, readCategories, readObjects, type Files, type MapObject } from './objects.ts';
+import { createPathMode } from './path-mode.ts';
+import { additionsOf, issueFor, type Change } from './proposal.ts';
 
 setWorkerUrl(workerUrl);
 
@@ -56,7 +58,8 @@ type View =
 	/** The next tap on the map sets the position of a new place, or moves an existing one. */
 	| { at: 'position'; category: OwnCategory; draft?: Draft }
 	| { at: 'draft'; draft: Draft }
-	| { at: 'send' };
+	| { at: 'paths' }
+	| { at: 'send'; from: 'start' | 'paths' };
 
 async function start(): Promise<void> {
 	const choice = savedChoice();
@@ -149,6 +152,7 @@ async function start(): Promise<void> {
 		setData('shapes', [...onLevel(shapes), ...belowFeatures(venue, level)]);
 		drawLevels($('levels'), floors, level, setLevel);
 		drawPlaces();
+		paths.draw();
 	}
 	function setLevel(id: number): void {
 		if (id === level) return;
@@ -157,9 +161,19 @@ async function start(): Promise<void> {
 		drawLevel();
 	}
 
+	const paths = createPathMode({
+		map, venue, files, setLevel, level: () => level, say,
+		render() {
+			clearSearch();
+			drawCard();
+		},
+		send: () => show({ at: 'send', from: 'paths' }), leave: () => show({ at: 'start' }),
+	});
+
 	function show(next: View): void {
+		if (next.at === 'paths' && view.at !== 'paths') paths.start();
+		if (next.at !== 'paths' && view.at === 'paths') paths.stop();
 		view = next;
-		$('map').classList.toggle('placing', next.at === 'position');
 		clearSearch();
 		drawCard();
 		drawPlaces();
@@ -172,6 +186,7 @@ async function start(): Promise<void> {
 	}
 
 	function drawCard(): void {
+		$('map').classList.toggle('placing', view.at === 'position' || (view.at === 'paths' && paths.isTapping()));
 		card.replaceChildren(...contents());
 		card.scrollTop = 0;
 	}
@@ -180,7 +195,8 @@ async function start(): Promise<void> {
 			case 'start':
 				return startCard({
 					drafts: drafts.map((draft) => ({ draft, category: categoryOf(draft) })),
-					add: () => show({ at: 'category' }), open: openDraft, send: () => show({ at: 'send' }),
+					paths: { changed: paths.count(), unsent: paths.unsent().length }, showPaths: () => show({ at: 'paths' }),
+					add: () => show({ at: 'category' }), open: openDraft, send: () => show({ at: 'send', from: 'start' }),
 				});
 			case 'object': {
 				const { objects, index } = view;
@@ -195,7 +211,9 @@ async function start(): Promise<void> {
 			case 'draft':
 				return formOf(view.draft);
 			case 'send':
-				return sendContents();
+				return sendContents(view.from);
+			case 'paths':
+				return paths.card();
 		}
 	}
 	function formOf(draft: Draft): Node[] {
@@ -224,22 +242,35 @@ async function start(): Promise<void> {
 		const parts = previewOf({ ...draft, texts: {} }, categoryOf(draft), venue).subtitle!.split(', ');
 		return { room: parts.slice(0, -1).join(', ') || undefined, level: parts.at(-1) ?? level };
 	}
-	function sendContents(): Node[] {
-		const unsent = drafts.filter((d) => !d.isSent);
-		const { drafts: chosen, additions, link } = issueFor(unsent, categories);
+	/** Like "Add 2 places: Sticker box, Art project" */
+	function titleOf(changes: (Change & { draft?: Draft })[]): string {
+		const news = changes.flatMap((c) => c.draft ?? []);
+		const others = changes.length - news.length;
+		const names = categories.filter((c) => news.some((d) => d.category === c.id)).map((c) => c.name);
+		return [
+			...(news.length ? [`Add ${news.length > 1 ? `${news.length} places` : 'a place'}: ${names.join(', ')}`] : []),
+			...(others ? [`Change ${others > 1 ? `${others} paths` : 'a path'}`] : []),
+		].join('. ');
+	}
+	function sendContents(from: 'start' | 'paths'): Node[] {
+		const back = () => show({ at: from });
+		const all: (Change & { draft?: Draft })[] = [...drafts.filter((d) => !d.isSent).map((draft) => ({ ...changeOf(draft), draft })), ...paths.unsent()];
+		const { changes, link } = issueFor(all, titleOf);
 		return sendCard({
-			drafts: chosen, left: unsent.length - chosen.length, additions, link, back: home,
+			changes: import.meta.env.DEV ? all : changes, left: all.length - changes.length, link, back,
 			sent: () => {
-				for (const draft of chosen) draft.isSent = true;
+				for (const { draft } of changes) if (draft) draft.isSent = true;
 				store();
-				home();
+				paths.markSent(changes.filter((c) => !c.draft));
+				back();
 				say('Thank you! They stay here until they are on the map.');
 			},
 			save: import.meta.env.DEV ? async () => {
-				const answer = await fetch(new URL('map.json', document.baseURI), { method: 'PUT', body: JSON.stringify(additions) });
+				const answer = await fetch(new URL('map.json', document.baseURI), { method: 'PUT', body: JSON.stringify(additionsOf(all)) });
 				if (!answer.ok) return say(`Not saved: ${await answer.text()}`);
-				drafts = drafts.filter((d) => !chosen.includes(d));
+				drafts = drafts.filter((d) => d.isSent);
 				store();
+				paths.clear();
 				window.location.reload();
 			} : undefined,
 		});
@@ -272,6 +303,7 @@ async function start(): Promise<void> {
 	const labelLayers = map.getStyle().layers.map((l) => l.id).filter((id) => id.startsWith('labels-'));
 	map.on('click', (event) => {
 		if (view.at === 'position') return place(event, view.category, view.draft);
+		if (view.at === 'paths') return paths.click(event);
 		const { x, y } = event.point;
 		const away = (f: GeoJSON.Feature) => map.project((f.geometry as GeoJSON.Point).coordinates as Point).dist(event.point);
 		const ids = map.queryRenderedFeatures([[x - REACH, y - REACH], [x + REACH, y + REACH]], { layers: labelLayers })
@@ -292,6 +324,7 @@ async function start(): Promise<void> {
 		map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
 	}
 	window.addEventListener('keydown', (event) => {
+		if (view.at === 'paths' && event.target === document.body) paths.key(event.key);
 		if (event.key === 'Escape' && view.at === 'position') show(view.draft ? { at: 'draft', draft: view.draft } : { at: 'start' });
 	});
 
@@ -306,7 +339,9 @@ async function start(): Promise<void> {
 		if (mine) return openDraft(mine.draft);
 		setLevel(mainLevel(venue, location.level));
 		const object = objects.find((o) => o.line.id === location.id);
-		show(object ? { at: 'object', objects: [object], index: 0 } : { at: 'start' });
+		// While working on the paths, the search only leads to a place.
+		if (view.at === 'paths') clearSearch();
+		else show(object ? { at: 'object', objects: [object], index: 0 } : { at: 'start' });
 		const outline = [...venue.areas, ...venue.rooms].filter((s) => s[2] === location.id).flatMap((s) => decodePath(s[1][0], true));
 		if (outline.length) fit(outline);
 		else if (location.point) fit([[location.point[0] / 100, location.point[1] / 100]]);

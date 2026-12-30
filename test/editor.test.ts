@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { append } from '../scripts/additions.ts';
-import { checkAddition, checkCategory } from '../scripts/edits.ts';
+import { checkAddition, checkCategory, checkCorrection } from '../scripts/edits.ts';
 import { parseLines } from '../scripts/lines.ts';
-import { additionOf, additionsOf, issueFor, MAX_LENGTH, MAX_LINK, previewOf, restore, type Draft } from '../src/edit/drafts.ts';
+import { additionOf, changeOf, MAX_LENGTH, previewOf, restore, type Draft } from '../src/edit/drafts.ts';
 import { objectsAt, readCategories, readObjects, type Files } from '../src/edit/objects.ts';
-import { bodyOf, readBody } from '../src/edit/proposal.ts';
+import { additionsOf, bodyOf, issueFor, MAX_LINK, readBody } from '../src/edit/proposal.ts';
 import { project, type Venue } from '../src/venue/format.ts';
 import { readFiles } from '../tools/editor/server.ts';
 
@@ -67,7 +67,7 @@ test('a tap finds points and lines nearby first, and then the smallest area', ()
 });
 
 test('new places become valid lines', () => {
-	const [{ file, lines: text }] = additionsOf([draft({ texts: { name: ' Rainbow box ', description: '', note: 'seen' } }), draft({ level: '1' })]);
+	const [{ file, lines: text }] = additionsOf([draft({ texts: { name: ' Rainbow box ', description: '', note: 'seen' } }), draft({ level: '1' })].map(changeOf));
 	assert.equal(file, 'places/test-boxes.geojsonl');
 	const [first, second] = parseLines(text, 'file', (data) => checkAddition('places', data, CATEGORY));
 	assert.deepEqual([first.properties.name, first.properties.description, first.properties.note], ['Rainbow box', undefined, 'seen']);
@@ -95,12 +95,18 @@ test('stored places come back, except if they are published or no longer work', 
 
 test('saving adds lines at the end of a file, but never twice', () => {
 	const check = (data: unknown) => checkAddition('places', data, CATEGORY);
-	const [first, second] = [draft(), draft({ level: '1' })].map((d) => additionsOf([d])[0].lines);
-	assert.deepEqual(append('', first, check), { text: first, ids: [additionOf(draft(), CATEGORY).id] });
-	assert.equal(append(first.trimEnd(), second, check).text, first + second);
-	assert.throws(() => append(first, first, check), /already there/);
-	assert.throws(() => append('', first + first, check), /line 2: it is already there/);
-	assert.throws(() => append(first, '{"type":"Feature"}', check));
+	const file = 'places/test-boxes.geojsonl';
+	const [first, second] = [draft(), draft({ level: '1' })].map((d) => additionsOf([changeOf(d)])[0].lines);
+	assert.deepEqual(append('', first, file, check), { text: first, added: [additionOf(draft(), CATEGORY)] });
+	assert.equal(append(first.trimEnd(), second, file, check).text, first + second);
+	assert.throws(() => append(first, first, file, check), /already there/);
+	assert.throws(() => append('', first + first, file, check), /line 2: it is already there/);
+	assert.throws(() => append(first, '{"type":"Feature"}', file, check));
+	// Several corrections can be about the same object, and paths have no id.
+	const [closed, renamed] = ['{"type":"Feature","id":"1-2","properties":{"hidden":true},"geometry":null}\n', '{"type":"Feature","id":"1-2","properties":{"kind":"stairs"},"geometry":null}\n'];
+	const correct = (data: unknown) => checkCorrection(data, () => undefined).line;
+	assert.equal(append(closed, renamed, 'corrections.geojsonl', correct).added.length, 1);
+	assert.throws(() => append(closed, closed, 'corrections.geojsonl', correct), /already there/);
 });
 
 test('the categories of the editor are those of the map', () => {
@@ -109,7 +115,7 @@ test('the categories of the editor are those of the map', () => {
 
 test('an issue contains the lines exactly, whatever GitHub and people do around them', () => {
 	const names = ['```', '`map/x`', '"\\n"\n```\n', '🏳️‍🌈 & <b>Kiste</b> @someone #1'];
-	const additions = additionsOf([...names.map((name) => draft({ texts: { name } })), draft({ category: 'others' })]);
+	const additions = additionsOf([...names.map((name) => draft({ texts: { name } })), draft({ category: 'others' })].map(changeOf));
 	assert.equal(additions.length, 2);
 	const read = (body: string) => readBody(body).map(({ file, lines }) => ({ file, lines: `${lines}\n` }));
 	assert.deepEqual(read(bodyOf(additions)), additions);
@@ -119,14 +125,14 @@ test('an issue contains the lines exactly, whatever GitHub and people do around 
 
 test('a link to an issue never gets too long', () => {
 	const many = Array.from({ length: 60 }, (_, i) => draft({ texts: { name: `Box ${i}` } }));
-	const { drafts, additions, link } = issueFor(many, [CATEGORY]);
-	assert.ok(drafts.length > 10 && drafts.length < 60 && link.length <= MAX_LINK);
+	const { changes, link } = issueFor(many.map(changeOf), (some) => `Add ${some.length}`);
+	assert.ok(changes.length > 10 && changes.length < 60 && link.length <= MAX_LINK);
 	const { searchParams, pathname } = new URL(link);
 	assert.equal(pathname, '/c3map/40c3/issues/new');
-	assert.equal(searchParams.get('title'), `Add ${drafts.length} places: Test box`);
-	assert.deepEqual(searchParams.get('body'), bodyOf(additions));
+	assert.equal(searchParams.get('title'), `Add ${changes.length}`);
+	assert.deepEqual(searchParams.get('body'), bodyOf(additionsOf(changes)));
 	// Also with the longest texts in letters that need more space.
 	const longest = draft({ texts: Object.fromEntries(Object.entries(MAX_LENGTH).map(([name, length]) => [name, 'ü'.repeat(length)])) });
-	assert.ok(issueFor([longest, longest], [CATEGORY]).link.length <= MAX_LINK);
-	assert.equal(issueFor([draft()], [CATEGORY]).drafts.length, 1);
+	assert.ok(issueFor([longest, longest].map(changeOf), () => 'Add a place: Bottle drop point').link.length <= MAX_LINK);
+	assert.equal(issueFor([changeOf(draft())], () => '').changes.length, 1);
 });

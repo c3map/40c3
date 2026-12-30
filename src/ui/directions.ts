@@ -14,9 +14,9 @@ export interface Trip {
 	route?: Route;
 }
 
-const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))} min`;
+export const minutes = (seconds: number) => `${Math.max(1, Math.round(seconds / 60))} min`;
 /** Rounded, because the last metres are only estimated. */
-const metres = (distance: number) => `${Math.max(5, Math.round(distance / 5) * 5)} m`;
+export const metres = (distance: number) => `${Math.max(5, Math.round(distance / 5) * 5)} m`;
 
 /** The floors in the order of the route, without repetitions. */
 const floorsOf = (route: Route) => route.parts.map((p) => p.level).filter((level, i, all) => level !== all[i - 1]);

@@ -1,5 +1,5 @@
 /** Finds collected paths that do not fit the map, for example because c3nav has changed it since. */
-import { WAYS, type Point } from '../src/venue/format.ts';
+import { decodePath, WAYS, type Point, type Shape, type Venue } from '../src/venue/format.ts';
 import { inside, nearestOn } from '../src/venue/geometry.ts';
 import type { Network } from './network.ts';
 
@@ -32,18 +32,33 @@ const MARGIN = 0.6;
 const TOUCH = 0.15;
 const STEP = 0.05;
 
+/** Everything in the packed map that a path should not go through. */
+export function obstaclesOf(venue: Venue): Obstacle[] {
+	const convert = (kind: Obstacle['kind'], shapes: Shape[] = []) =>
+		shapes.map(([level, rings]): Obstacle => ({ kind, level, rings: rings.map((ring) => decodePath(ring, true)) }));
+	return [...convert('wall', venue.walls), ...convert('column', venue.columns), ...convert('furniture', venue.obstacles)];
+}
+
+type Named = Pick<Room, 'level' | 'name'>;
+const nodesOf = <R extends Named>(network: Network, rooms: Map<number, R>) =>
+	new Map(network.nodes.map(([id, room, x, y]) => [id, { id, at: [x, y] as Point, room: rooms.get(room), roomId: room }]));
+
 export function findMisfits(network: Network, rooms: Map<number, Room>, obstacles: Obstacle[]): Misfit[] {
 	const result: Misfit[] = [];
-	const nodes = new Map(network.nodes.map(([id, room, x, y]) => [id, { id, at: [x, y] as Point, room: rooms.get(room), roomId: room }]));
-
-	for (const { id, at, room, roomId } of nodes.values()) {
+	for (const { id, at, room, roomId } of nodesOf(network, rooms).values()) {
 		if (!room) result.push({ path: String(id), kind: 'missing room', size: 0, at, rooms: [`room ${roomId}`] });
 		else if (!inside(at, room.outline)) {
 			const size = nearestOn(room.outline, at).distance;
 			if (size > MARGIN) result.push({ path: String(id), kind: 'outside of its room', size, level: room.level, at, rooms: [room.name] });
 		}
 	}
+	return [...result, ...findObstacles(network, rooms, obstacles)];
+}
 
+/** Only the misfits of the connections, not those of the points. */
+export function findObstacles(network: Network, rooms: Map<number, Named>, obstacles: Obstacle[]): Misfit[] {
+	const result: Misfit[] = [];
+	const nodes = nodesOf(network, rooms);
 	const boxes = obstacles.map((obstacle) => {
 		const [xs, ys] = [0, 1].map((k) => obstacle.rings[0].map((p) => p[k]));
 		return { ...obstacle, left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };

@@ -1,9 +1,9 @@
 /** Places that somebody has added in the editor, but that are not on the map yet. They are only in this browser. */
 import { checkAddition, checkEdit, looksOf, type OwnCategory } from '../../scripts/edits.ts';
-import { formatLines, type Line } from '../../scripts/lines.ts';
+import type { Line } from '../../scripts/lines.ts';
 import { unproject, type Location, type Point, type Venue } from '../venue/format.ts';
 import { surroundings } from '../venue/places.ts';
-import { linkTo, type Addition } from './proposal.ts';
+import type { Change } from './proposal.ts';
 
 export interface Draft {
 	/** The id of a line in map/categories.jsonl. */
@@ -27,31 +27,8 @@ const featureOf = ({ level, position, texts }: Draft) => ({
 	geometry: { type: 'Point', coordinates: position },
 });
 
-/** New lines for the files in map/places/. */
-export const additionsOf = (drafts: Draft[]): Addition[] => [...new Set(drafts.map((d) => d.category))].map((category) => ({
-	file: `places/${category}.geojsonl`,
-	lines: formatLines(drafts.filter((d) => d.category === category).map((draft) => checkEdit('places', featureOf(draft)))),
-}));
-
-/**
- * GitHub answers longer links with an error. For people who are not signed in, 4493 characters worked and 5345 did not,
- * because the whole link becomes a part of the link to the login.
- */
-export const MAX_LINK = 4500;
-
-/** The first places that fit into a link to a new issue, but always at least one. */
-export function issueFor(drafts: Draft[], categories: Pick<OwnCategory, 'id' | 'name'>[]): { drafts: Draft[]; additions: Addition[]; link: string } {
-	let last;
-	for (let count = 1; count <= drafts.length; count++) {
-		const some = drafts.slice(0, count);
-		const names = categories.filter((c) => some.some((d) => d.category === c.id)).map((c) => c.name);
-		const additions = additionsOf(some);
-		const link = linkTo(`${count > 1 ? `Add ${count} places` : 'Add a place'}: ${names.join(', ')}`, additions);
-		if (last && link.length > MAX_LINK) break;
-		last = { drafts: some, additions, link };
-	}
-	return last!;
-}
+/** The new line for a file in map/places/. */
+export const changeOf = (draft: Draft): Change => ({ file: `places/${draft.category}.geojsonl`, line: checkEdit('places', featureOf(draft)) });
 
 /** The same as in the file, with everything that comes from the category. */
 export const additionOf = (draft: Draft, category: OwnCategory): Line => checkAddition('places', featureOf(draft), category);

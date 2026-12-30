@@ -78,7 +78,7 @@ With a geometry, it moves or gets another shape. `null` never deletes anything. 
 
 If c3nav later changes the same thing, the hourly update opens an issue, and the correction still applies.
 
-The collected paths in `routes/` can be corrected in the same way. The lines in `walls/traced.geojsonl` have no `id`. Draw a
+The collected paths in `routes/` can be corrected in the same way, most easily in the editor. The lines in `walls/traced.geojsonl` have no `id`. Draw a
 `closed` part, a `wall` or a `door` over them instead.
 
 ## Add areas, walls, furniture or paths
@@ -102,8 +102,10 @@ New areas and rooms need a `name` and an `id` from 1000000 on:
 Walls and doors are easier to draw with the mouse, in the drawing mode of `npm run compare`. It saves them in
 `walls/drawn.geojsonl`.
 
-**Paths** have to connect rooms: through doors, and on stairs. Inside of a hall, the directions find the way across the open
-floor on their own. Lines are joined where their ends are less than half a metre apart. An escalator goes in the direction of
+**Paths** are easier to change in the [editor](https://40c3.c3map.de/edit/): "Paths" shows them on every floor, where one can
+draw, close and move them, and try a route with the changes. It sends new ones for `routes/drawn.geojsonl`, and changes of the
+collected ones for `corrections.geojsonl`. Paths have to connect rooms: through doors, and on stairs. Inside of a hall, the
+directions find the way across the open floor on their own. Lines are joined where their ends are less than half a metre apart. An escalator goes in the direction of
 the line, everything else both ways. The third coordinate is the altitude in metres. New lines do not need it.
 
 `sources.json` says where the files of the scripts come from, and for which version of c3nav's map they were made.

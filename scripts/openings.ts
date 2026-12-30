@@ -2,7 +2,7 @@
  * Finds the room in which something is, also the floor on which a place really is, if c3nav lists it on a floor that has
  * only an opening there.
  */
-import type { Point } from '../src/venue/format.ts';
+import { decodePath, type Point, type Venue } from '../src/venue/format.ts';
 import { inside, nearestOn } from '../src/venue/geometry.ts';
 import type { Geometry } from './lines.ts';
 
@@ -23,6 +23,10 @@ const contains = (polygons: Polygons, p: Point) =>
 	polygons.some(([outline, ...holes]) => inside(p, outline) && !holes.some((hole) => inside(p, hole)));
 
 export const polygonsOfShape = ({ type, coordinates }: Geometry) => (type === 'MultiPolygon' ? coordinates : type === 'Polygon' ? [coordinates] : []) as Polygons;
+
+/** The rooms of the packed map, which are sorted already. */
+export const outlinesOf = (venue: Venue): Room[] =>
+	venue.rooms.map(([level, rings, id]) => ({ id, level, polygons: [rings.map((ring) => decodePath(ring, true))] }));
 
 /** The room at this point. `rooms` are sorted like on the map, where later ones cover others. */
 export function roomAt(point: Point, level: number, rooms: Room[], floorOf: (level: number) => number): Room | undefined {

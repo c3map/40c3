@@ -78,10 +78,19 @@ const line = (id: number, properties: object, place?: TestPlace) => JSON.stringi
 	type: 'Feature', id, properties, geometry: place ? { type: 'Point', coordinates: project(projection, ...place.at) } : null,
 });
 const label = (place: TestPlace) => floorOf(place).label;
+/** Stairs between both halls, and a path from there. Both have the point 2 at the loft. */
+export const PATH_END: TestPlace = { ...LOFT, at: [LOFT.at[0] + 5, LOFT.at[1]] };
+const path = (id: string, kind: string, from: TestPlace, to: TestPlace, rooms: number[]) => JSON.stringify({
+	type: 'Feature', id, properties: { kind, level: label(from), ...(to.level !== from.level && { to_level: label(to) }), rooms },
+	geometry: { type: 'LineString', coordinates: [from, to].map((p) => [...project(projection, ...p.at), p.level === BOOTH.level ? 0 : 7]) },
+});
 export const MAP_FILES = {
 	'categories.jsonl': JSON.stringify({ id: 'test-boxes', name: OWN_CATEGORY, icon: 'group', color: 'project', size: 'large' }),
 	'corrections.geojsonl': line(CAFE.id, { name: CORRECTED }),
 	'places/test-boxes.geojsonl': '',
+	'c3nav/levels.jsonl': venue.levels.map(({ id, label, parent }, i) => JSON.stringify({ id, label, altitude: i, on_top_of: parent })).join('\n'),
+	'routes/collected.geojsonl': [path('1-2', 'stairs', BOOTH, LOFT, [HALL, HALL_UPSTAIRS]), path('2-3', 'walk', LOFT, PATH_END, [HALL_UPSTAIRS, HALL_UPSTAIRS])].join('\n'),
+	'routes/drawn.geojsonl': '',
 	'c3nav/groups.jsonl': JSON.stringify({ id: 7, name: 'Test group' }),
 	'c3nav/places.geojsonl': [
 		line(BOOTH.id, { name: BOOTH.name, level: label(BOOTH) }, BOOTH),

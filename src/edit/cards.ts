@@ -4,14 +4,14 @@ import icons from '../map/icons.json';
 import { element } from '../ui/dom.ts';
 import { MAX_LENGTH, type Draft, type TextName } from './drafts.ts';
 import type { MapObject } from './objects.ts';
-import { REPOSITORY, type Addition } from './proposal.ts';
+import { additionsOf, REPOSITORY, type Change } from './proposal.ts';
 
 const GUIDE = `${REPOSITORY}/blob/main/map/README.md`;
 
-const button = (text: string, className: string, onclick: () => void) => element('button', text, { type: 'button', className, onclick });
-const link = (text: string, href: string, className = '') => element('a', text, { href, className, target: '_blank', rel: 'noopener' });
-const actions = (...children: Node[]) => element('p', '', { className: 'actions' }, ...children);
-function closeButton(onclick: () => void): HTMLElement {
+export const button = (text: string, className: string, onclick: () => void) => element('button', text, { type: 'button', className, onclick });
+export const link = (text: string, href: string, className = '') => element('a', text, { href, className, target: '_blank', rel: 'noopener' });
+export const actions = (...children: Node[]) => element('p', '', { className: 'actions' }, ...children);
+export function closeButton(onclick: () => void): HTMLElement {
 	const close = button('×', 'close', onclick);
 	close.setAttribute('aria-label', 'Close');
 	return close;
@@ -30,24 +30,33 @@ const nameOf = (draft: Draft, category: OwnCategory) => draft.texts.name?.trim()
 
 export interface Start {
 	drafts: { draft: Draft; category: OwnCategory }[];
+	/** How many paths are different, and how many of them are not sent yet. */
+	paths: { changed: number; unsent: number };
 	add(): void;
+	showPaths(): void;
 	open(draft: Draft): void;
 	send(): void;
 }
-export function startCard({ drafts, add, open, send }: Start): Node[] {
+export function startCard({ drafts, paths, add, showPaths, open, send }: Start): Node[] {
 	const list = (isSent: boolean) => {
-		const shown = drafts.filter(({ draft }) => Boolean(draft.isSent) === isSent);
-		return shown.length ? [element('ul', '', { className: 'places' }, ...shown.map(({ draft, category }) => {
+		const shown = drafts.filter(({ draft }) => Boolean(draft.isSent) === isSent).map(({ draft, category }) => {
 			const choice = button('', 'choice', () => open(draft));
 			choice.append(symbol(category.icon), `${nameOf(draft, category)}, floor ${draft.level}`);
-			return element('li', '', {}, choice);
-		}))] : [];
+			return choice;
+		});
+		const count = isSent ? paths.changed - paths.unsent : paths.unsent;
+		if (count) {
+			const choice = button('', 'choice', showPaths);
+			choice.append(element('span', '', { className: 'swatch' }), `${count} ${count > 1 ? 'changes' : 'change'} of the paths`);
+			shown.push(choice);
+		}
+		return shown.length ? [element('ul', '', { className: 'places' }, ...shown.map((choice) => element('li', '', {}, choice)))] : [];
 	};
 	const [unsent, sent] = [list(false), list(true)];
 	return [
 		element('h2', 'Edit the map'),
-		element('p', 'Tap something on the map to see its data, or add a place that is missing.'),
-		actions(button('Add a place', unsent.length ? 'secondary' : 'primary', add), link('How the data works', GUIDE)),
+		element('p', 'Tap something on the map to see its data, or add a place that is missing. “Paths” are what the directions use.'),
+		actions(button('Add a place', unsent.length ? 'secondary' : 'primary', add), button('Paths', 'secondary', showPaths), link('How the data works', GUIDE)),
 		...(unsent.length ? [
 			element('h3', 'Only on this device'), ...unsent, actions(button('Send', 'primary', send)),
 		] : []),
@@ -119,10 +128,9 @@ export function draftCard({ draft, category, where, changed, move, remove, done 
 
 export interface Send {
 	/** Everything that fits into the link, which GitHub limits. */
-	drafts: Draft[];
+	changes: Change[];
 	/** How many have to be sent afterwards. */
 	left: number;
-	additions: Addition[];
 	link: string;
 	back(): void;
 	/** They were confirmed on GitHub. */
@@ -130,15 +138,15 @@ export interface Send {
 	/** Only while developing: writes them into the files. */
 	save?: () => void;
 }
-export function sendCard({ drafts, left, additions, link: href, back, sent, save }: Send): Node[] {
-	const lines = element('textarea', '', { value: additions.map((a) => a.lines).join(''), readOnly: true, rows: 5, className: 'lines' });
+export function sendCard({ changes, left, link: href, back, sent, save }: Send): Node[] {
+	const lines = element('textarea', '', { value: additionsOf(changes).map((a) => a.lines).join(''), readOnly: true, rows: 5, className: 'lines' });
 	lines.setAttribute('aria-label', 'New lines');
-	const title = [closeButton(back), element('h2', drafts.length > 1 ? `Send ${drafts.length} places` : 'Send one place')];
+	const title = [closeButton(back), element('h2', changes.length > 1 ? `Send ${changes.length} changes` : 'Send one change')];
 	const details = element('details', '', {}, element('summary', 'Show the lines for the map'), lines);
-	if (save) return [...title, element('p', 'They go directly into the files in map/places/.'), actions(button('Save in the files', 'primary', save)), details];
+	if (save) return [...title, element('p', 'They go directly into the files in map/.'), actions(button('Save in the files', 'primary', save)), details];
 
 	const before = element('div', '', {},
-		element('p', 'GitHub opens with everything filled in, and you only have to confirm it there. You need an account. Its name and the places will be public.'),
+		element('p', 'GitHub opens with everything filled in, and you only have to confirm it there. You need an account. Its name and the changes will be public.'),
 		...(left ? [element('p', `More do not fit at once. Please send the other ${left} afterwards.`)] : []),
 	);
 	const open = link('Open GitHub', href, 'primary');

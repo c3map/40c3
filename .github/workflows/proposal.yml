@@ -1,13 +1,14 @@
 name: Proposal
 
-# The editor sends new places as an issue. This tests them and opens a pull request, and a comment says what happened. The
-# text of an issue can come from anybody, so only scripts/propose.ts reads it, and no command contains any part of it.
+# The editor sends new places and changes of the paths as an issue. This tests them and opens a pull request, and a comment
+# says what happened. The text of an issue can come from anybody, so only scripts/propose.ts reads it, and no command contains
+# any part of it.
 on:
   issues:
     types: [opened, edited, reopened]
   push:
     branches: [main]
-    paths: ['map/places/**']
+    paths: ['map/places/**', 'map/routes/drawn.geojsonl', 'map/corrections.geojsonl']
 
 permissions: {}
 
@@ -33,7 +34,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - name: Read the places
+      - name: Read the lines
         id: read
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,7 +51,7 @@ jobs:
           ${answer//\`/}
           \`\`\`
 
-          You can edit the text above, or close this issue and send the place again. [The guide](https://github.com/$GITHUB_REPOSITORY/blob/main/map/README.md#add-a-place) explains the lines.
+          You can edit the text above, or close this issue and send it again. [The guide](https://github.com/$GITHUB_REPOSITORY/blob/main/map/README.md) explains the lines.
           END
 
   test:

@@ -32,7 +32,7 @@ const KINDS: Record<string, string> = {
 const LEFT_OUT = new Set(['walls/traced.geojsonl seam', 'walls/traced.geojsonl room']);
 
 /** Every line with its number. A line that is not complete is left out, because the page is only for looking. */
-function rowsOf(text = ''): { row: number; line: Line }[] {
+export function rowsOf(text = ''): { row: number; line: Line }[] {
 	return text.split('\n').flatMap((json, i) => {
 		try {
 			return json.trim() ? [{ row: i + 1, line: JSON.parse(json) as Line }] : [];
@@ -49,7 +49,8 @@ export function readObjects(files: Files, levels: Pick<Level, 'id' | 'label' | '
 	const rooms = new Map(rowsOf(files['c3nav/rooms.geojsonl']).map(({ line }) => [line.id, line.properties.level]));
 	const names = new Map(readCategories(files).map((c) => [c.id, c.name]));
 	const corrections = new Map(rowsOf(files['corrections.geojsonl']).map((c) => [c.line.id, c]));
-	return Object.entries(files).filter(([file]) => file.includes('/') && file.endsWith('.geojsonl')).flatMap(([file, text]) => {
+	// The paths have a view of their own, see paths.ts.
+	return Object.entries(files).filter(([file]) => file.includes('/') && file.endsWith('.geojsonl') && !file.startsWith('routes/')).flatMap(([file, text]) => {
 		const [folder, name] = file.replace('.geojsonl', '').split('/');
 		return rowsOf(text).flatMap(({ row, line }): MapObject[] => {
 			const { kind, level: label, room } = line.properties ?? {};

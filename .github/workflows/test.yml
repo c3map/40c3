@@ -2,7 +2,7 @@ name: Test
 
 on:
   pull_request:
-  # For new places that are still in an issue, see proposal.yml.
+  # For changes that are still in an issue, see proposal.yml.
   workflow_call:
     inputs:
       issue:
@@ -29,7 +29,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - name: Add the places of the issue
+      - name: Add the lines of the issue
         if: inputs.issue
         run: jq -r .issue.body "$GITHUB_EVENT_PATH" | node scripts/propose.ts
       - name: Check the types

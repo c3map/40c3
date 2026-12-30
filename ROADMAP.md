@@ -2,15 +2,16 @@
 
 ## More for the editor
 
-The [editor](https://40c3.c3map.de/edit/) shows the data in `map/` and adds places. Next, in this order:
+The [editor](https://40c3.c3map.de/edit/) shows the data in `map/`, adds places, and changes the paths for the directions.
+Next, in this order:
 
 1. **Corrections:** rename, move or hide what comes from c3nav.
 2. **Shapes:** areas, walls and doors. The drawing mode of `npm run compare` moves there.
-3. **Paths** for the directions, with a warning if one is not connected.
+3. **Paths from other people:** those in `map/routes/drawn.geojsonl` are only shown. Changing them means editing the file.
 
 ## An easy way for contributions
 
-New places from the editor become a tested pull request, without knowing git. Still missing:
+New places and changed paths from the editor become a tested pull request, without knowing git. Still missing:
 
 - **Everything else from the editor** in the same way, as soon as it can edit it.
 - **Without an account on GitHub.** This needs a small server that opens the issues, and protection from spam.

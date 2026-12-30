@@ -6,13 +6,13 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
-import { encodePath, LIGHT, type Category, type Location, type Paths, type Point, type Shape, type Status, type Tier, type Venue } from '../src/venue/format.ts';
+import { encodePath, LIGHT, type Category, type Location, type Point, type Shape, type Status, type Tier, type Venue } from '../src/venue/format.ts';
 import { inside } from '../src/venue/geometry.ts';
 import { readBuildings, type Building } from './buildings.ts';
 import type { Group, Level } from './c3nav.ts';
 import { looksOf } from './edits.ts';
 import { readMap, type Item, type Place } from './map.ts';
-import { networkOf } from './network.ts';
+import { networkOf, packNetwork } from './network.ts';
 import { middleOf, polygonsOfShape, roomAt, roomBelow } from './openings.ts';
 import { fitProjection } from './projection.ts';
 import { placeFinder } from './rooms.ts';
@@ -229,23 +229,12 @@ function insideRoom<T extends Item>(area: T, tolerance = 0.9, margin = 0): T {
 	return rest.length ? { ...area, geometry: { type: 'MultiPolygon', coordinates: rest } } : area;
 }
 
-/** The network of paths, without rooms that no longer exist. */
-function paths(): Paths {
-	const network = networkOf(map.paths, {
-		roomAt: (point, level) => roomAt(point, level, outlines, floorOf)?.id,
-		floorOf,
-		altitudeOf: (level) => levels.find((l) => l.id === level)?.altitude ?? 0,
-		problem: (text) => problems.push(text),
-	});
-	const nodes = network.nodes.filter(([, room]) => roomsById.has(room));
-	const index = new Map(nodes.map(([id], i) => [id, i]));
-	const edges = network.edges.filter(([a, b]) => index.has(a) && index.has(b));
-
-	return {
-		points: nodes.map(([, room, x, y, z]) => [room, ...toCm(x, y), Math.round(z * 100)]),
-		links: edges.map(([a, b, way]) => [index.get(a)!, index.get(b)!, way]),
-	};
-}
+const paths = () => packNetwork(networkOf(map.paths, {
+	roomAt: (point, level) => roomAt(point, level, outlines, floorOf)?.id,
+	floorOf,
+	altitudeOf: (level) => levels.find((l) => l.id === level)?.altitude ?? 0,
+	problem: (text) => problems.push(text),
+}), (id) => roomsById.has(id));
 
 const parse = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const TALKS = '../data/talks.json';

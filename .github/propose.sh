@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 # Usage: bash .github/propose.sh <number of the issue> < text of the issue
-# Puts the places of an issue on a branch of its own, and opens a pull request or renews it.
+# Puts the lines of an issue on a branch of its own, and opens a pull request or renews it.
 set -euo pipefail
 issue=$1
 branch=issue-$issue
-title="Add places from issue #$issue"
+title="Add the changes of issue #$issue"
 
 git fetch --quiet origin main
 git switch --quiet --force-create "$branch" origin/main
-if ! places=$(node scripts/propose.ts); then
-  echo "$places"
+if ! changes=$(node scripts/propose.ts); then
+  echo "$changes"
   exit 1
 fi
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-git add map/places
+git add map
 git commit --quiet --message "$title"
 git push --quiet --force origin "$branch"
 
-text="$places
+text="$changes
 
 These lines passed all tests before this was opened. The links show the positions. Merging publishes them, and closes the issue. GitHub may ask to approve another run of the tests, which is not necessary.
 
@@ -38,7 +38,7 @@ fi
 bash .github/answer.sh "$issue" <<END_OF_TEXT
 Thank you! All tests have passed. The map shows this as soon as somebody has looked at it and accepts it:
 
-$places
+$changes
 
 $next
 END_OF_TEXT
