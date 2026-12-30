@@ -17,8 +17,9 @@ before that.
 
 ## Add a place
 
-The easiest way is the [editor](https://40c3.c3map.de/edit/): choose a category, tap the position, and it writes the line and
-opens the right file on GitHub. New places stay in your browser until you send them.
+The easiest way is the [editor](https://40c3.c3map.de/edit/): choose a category, tap the position, and send it. GitHub opens
+with an issue that is filled in already, so you only have to confirm it. A comment there says if everything is fine, and a pull
+request is opened for you. New places stay in your browser until you send them.
 
 Every file in `places/` is a category. To do it by hand, add a line with the floor and the position, longitude first:
 

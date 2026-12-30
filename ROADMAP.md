@@ -10,7 +10,11 @@ The [editor](https://40c3.c3map.de/edit/) shows the data in `map/` and adds plac
 
 ## An easy way for contributions
 
-From a change to a tested pull request, whether someone edits a line on GitHub, uses the editor, or works with QGIS.
+New places from the editor become a tested pull request, without knowing git. Still missing:
+
+- **Everything else from the editor** in the same way, as soon as it can edit it.
+- **Without an account on GitHub.** This needs a small server that opens the issues, and protection from spam.
+- **A guide for QGIS.**
 
 ## Smaller downloads
 

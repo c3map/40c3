@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { readBody } from '../src/edit/proposal.ts';
 import { button, card, expect, floor, pixelOf, reload, tapAt, test, title } from './fixtures.ts';
 import { BOOTH, CAFE, CORRECTED, floorOf, LOFT, OWN_CATEGORY, type TestPlace } from './venue.ts';
 
@@ -45,7 +46,7 @@ test('a tap shows the line of a place, and what was corrected', async ({ page })
 	await expect(title(page)).toHaveText('Edit the map');
 });
 
-test('a new place stays after a reload, and its line can be sent to GitHub', async ({ page, context }) => {
+test('a new place stays after a reload, and GitHub opens with an issue that is filled in', async ({ page, context }) => {
 	await context.route('https://github.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'GitHub' }));
 	await open(page);
 	await add(page, LOFT, 'My <b>box</b>');
@@ -59,18 +60,21 @@ test('a new place stays after a reload, and its line can be sent to GitHub', asy
 	await button(page, 'Send').click();
 	const [line] = await lines(page);
 	expect(line.properties).toEqual({ level: floorOf(LOFT).label, name: 'My <b>box</b>', description: 'Next to the stairs' });
-	const link = page.getByRole('link', { name: 'Copy and open GitHub' });
+	const link = page.getByRole('link', { name: 'Open GitHub' });
 	const [tab] = await Promise.all([page.waitForEvent('popup'), link.click()]);
-	await expect(tab).toHaveURL(`${GITHUB}/edit/main/map/places/test-boxes.geojsonl`);
+	await expect(tab).toHaveURL(new RegExp(`^${GITHUB}/issues/new\\?`));
+	const { searchParams } = new URL(tab.url());
+	expect(searchParams.get('title')).toBe(`Add a place: ${OWN_CATEGORY}`);
+	expect(readBody(searchParams.get('body')!)).toEqual([{ file: 'places/test-boxes.geojsonl', lines: JSON.stringify(line) }]);
 	await tab.close();
-	await expect(page.locator('#message')).toBeHidden();
-	await page.getByRole('searchbox').focus();
-	await page.keyboard.press('ControlOrMeta+V');
-	await expect(page.getByRole('searchbox')).toHaveValue(/^\{"type":"Feature".+\}\s*$/);
-	await button(page, 'Clear search').click();
 
-	await button(page, 'I have proposed them').click();
-	await expect(card(page).getByRole('heading', { name: 'Proposed, but not on the map yet' })).toBeVisible();
+	// Only the visitor knows if it was confirmed there.
+	await expect(link).toBeHidden();
+	await button(page, 'Not yet').click();
+	await button(page, 'Send').click();
+	await Promise.all([page.waitForEvent('popup'), link.click()]);
+	await button(page, 'Yes, it is sent').click();
+	await expect(card(page).getByRole('heading', { name: 'Sent, but not on the map yet' })).toBeVisible();
 	await expect(button(page, 'Send')).toHaveCount(0);
 	// A change has to be sent again.
 	await card(page).getByRole('button', { name: /^My/ }).click();
@@ -106,14 +110,13 @@ test('a new place can be moved and deleted', async ({ page }) => {
 	await expect(card(page)).not.toContainText('Only on this device');
 });
 
-test('the instructions for GitHub are readable and fit on the screen', async ({ page }) => {
+test('the button for GitHub is readable and fits on the screen', async ({ page }) => {
 	await open(page);
 	await add(page, BOOTH);
 	await button(page, 'Done').click();
 	await button(page, 'Send').click();
-	const link = page.getByRole('link', { name: 'Copy and open GitHub' });
+	const link = page.getByRole('link', { name: 'Open GitHub' });
 	await expect(link).toBeInViewport({ ratio: 1 });
-	await expect(button(page, 'I have proposed them')).toBeInViewport({ ratio: 1 });
 	const [ink, ground] = await link.evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
 	expect(ink).not.toBe(ground);
 });

@@ -3,13 +3,12 @@
  * While the development server runs, the editor can also save new places directly into the files.
  */
 import { execFile } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import type { Plugin } from 'vite';
-import { checkAddition } from '../../scripts/edits.ts';
-import { formatLines, parseLines } from '../../scripts/lines.ts';
-import { MAP, readCategories } from '../../scripts/map.ts';
+import { addPlaces } from '../../scripts/additions.ts';
+import { MAP } from '../../scripts/map.ts';
 import type { Files } from '../../src/edit/objects.ts';
 import { bodyOf, isAllowed } from '../compare/server.ts';
 
@@ -22,22 +21,8 @@ export function readFiles(): Files {
 	return Object.fromEntries(names.map((name) => [name, readFileSync(new URL(name, MAP), 'utf8')]));
 }
 
-/** Adds lines at the end of the text of a file, if they are valid and not there yet. */
-export function append(text: string, lines: string, check: (data: unknown) => { id?: unknown }): string {
-	const known = new Set(parseLines(text, 'the file', check).map((line) => line.id));
-	const added = parseLines(lines, 'the new places', (data) => {
-		if (known.has(check(data).id)) throw new Error('it is already in the file.');
-		return data;
-	});
-	return `${text}${text && !text.endsWith('\n') ? '\n' : ''}${formatLines(added)}`;
-}
-
 async function save(request: string): Promise<void> {
-	const { category: id, lines } = JSON.parse(request) as Record<'category' | 'lines', string>;
-	const category = readCategories().find((c) => c.id === id);
-	if (!category) throw new Error(`There is no category "${id}".`);
-	const file = new URL(`places/${category.id}.geojsonl`, MAP);
-	writeFileSync(file, append(readFileSync(file, 'utf8'), lines, (data) => checkAddition('places', data, category)));
+	addPlaces(JSON.parse(request));
 	// So that the normal map shows them as well.
 	await promisify(execFile)(process.execPath, [PACK]);
 }

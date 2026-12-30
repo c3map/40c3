@@ -1,0 +1,118 @@
+name: Proposal
+
+# The editor sends new places as an issue. This tests them and opens a pull request, and a comment says what happened. The
+# text of an issue can come from anybody, so only scripts/propose.ts reads it, and no command contains any part of it.
+on:
+  issues:
+    types: [opened, edited, reopened]
+  push:
+    branches: [main]
+    paths: ['map/places/**']
+
+permissions: {}
+
+# A changed issue replaces the tests of its older text.
+concurrency:
+  group: proposal-${{ github.event.issue.number || 'renew' }}
+  cancel-in-progress: true
+
+jobs:
+  read:
+    if: github.event_name == 'issues' && github.event.issue.state == 'open' && contains(github.event.issue.body, '```geojsonl')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      valid: ${{ steps.read.outputs.valid }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Read the places
+        id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          if answer=$(jq -r .issue.body "$GITHUB_EVENT_PATH" | node scripts/propose.ts); then
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          bash .github/answer.sh "$ISSUE" <<END
+          Thank you! But something is not right yet, so this cannot go on the map:
+
+          \`\`\`text
+          ${answer//\`/}
+          \`\`\`
+
+          You can edit the text above, or close this issue and send the place again. [The guide](https://github.com/$GITHUB_REPOSITORY/blob/main/map/README.md#add-a-place) explains the lines.
+          END
+
+  test:
+    needs: read
+    if: needs.read.outputs.valid == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+    with:
+      issue: true
+
+  propose:
+    needs: [read, test]
+    if: ${{ !cancelled() && needs.read.outputs.valid == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          RESULT: ${{ needs.test.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            bash .github/answer.sh "$ISSUE" <<< "Thank you! The lines are fine, but [the tests of the map]($RUN) have failed. Somebody will have a look at it."
+            exit
+          fi
+          jq -r .issue.body "$GITHUB_EVENT_PATH" | bash .github/propose.sh "$ISSUE"
+
+  # All proposals add lines at the end of the same few files. So after one of them is on the map, the others no longer fit.
+  renew:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Renew the other pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issues=$(gh pr list --state open --limit 100 --json headRefName,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | .headRefName | select(test("^issue-[0-9]+$")) | ltrimstr("issue-")')
+          for issue in $issues; do
+            gh issue view "$issue" --json body --jq .body | bash .github/propose.sh "$issue" || echo "::warning::Issue $issue no longer fits the map."
+          done

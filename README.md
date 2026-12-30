@@ -111,6 +111,17 @@ the invented places, because c3nav can rename or remove the others at any time.
 
 GitHub runs all tests for every pull request, and again before publishing. The hourly update skips those in the browser.
 
+### Places from the editor
+
+The editor has no server. It opens a new issue on GitHub that already contains the lines for `map/places/`.
+`.github/workflows/proposal.yml` reads them with `scripts/propose.ts`, runs all tests, opens a pull request and answers in the
+issue. Whoever changes the issue gets a new result. After one pull request is merged, the workflow renews the others, because
+they add lines at the same place.
+
+The workflow needs permission to open pull requests: "Allow GitHub Actions to create and approve pull requests", in the
+settings of the organization and then of the repository, in "Actions" > "General". Without it, the comment in the issue has a
+link for opening the pull request by hand.
+
 ### Dependency graph
 
 <!--- This chapter is generated automatically --->

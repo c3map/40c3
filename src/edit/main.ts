@@ -19,8 +19,8 @@ import { drawResults } from '../ui/results.ts';
 import { createSearch } from '../ui/search.ts';
 import { decodePath, project, unproject, type Location, type Point, type Venue } from '../venue/format.ts';
 import { mainLevel } from '../venue/places.ts';
-import { categoryCard, draftCard, fileOf, objectCard, positionCard, sendCard, startCard } from './cards.ts';
-import { linesOf, loadDrafts, previewOf, storeDrafts, type Draft } from './drafts.ts';
+import { categoryCard, draftCard, objectCard, positionCard, sendCard, startCard } from './cards.ts';
+import { issueFor, loadDrafts, previewOf, storeDrafts, type Draft } from './drafts.ts';
 import { geometryOf, objectsAt, readCategories, readObjects, type Files, type MapObject } from './objects.ts';
 
 setWorkerUrl(workerUrl);
@@ -56,7 +56,7 @@ type View =
 	/** The next tap on the map sets the position of a new place, or moves an existing one. */
 	| { at: 'position'; category: OwnCategory; draft?: Draft }
 	| { at: 'draft'; draft: Draft }
-	| { at: 'send'; category: OwnCategory };
+	| { at: 'send' };
 
 async function start(): Promise<void> {
 	const choice = savedChoice();
@@ -71,7 +71,7 @@ async function start(): Promise<void> {
 	const categoryOf = (draft: Draft) => categories.find((c) => c.id === draft.category)!;
 	const objects = readObjects(files, venue.levels);
 	const groups = new Map(parseLines<Group>(files['c3nav/groups.jsonl'], 'groups').map((g): [unknown, string] => [g.id, g.name.trim()]));
-	const published = new Set(categories.flatMap((c) => parseLines(files[`places/${c.id}.geojsonl`] ?? '', fileOf(c), (data) => checkAddition('places', data, c).id)));
+	const published = new Set(categories.flatMap((c) => parseLines(files[`places/${c.id}.geojsonl`] ?? '', c.id, (data) => checkAddition('places', data, c).id)));
 	let drafts = loadDrafts(categories, venue, published);
 
 	// Both survive a reload: the browser keeps them in the address and the history.
@@ -180,7 +180,7 @@ async function start(): Promise<void> {
 			case 'start':
 				return startCard({
 					drafts: drafts.map((draft) => ({ draft, category: categoryOf(draft) })),
-					add: () => show({ at: 'category' }), open: openDraft, send: (category) => show({ at: 'send', category }),
+					add: () => show({ at: 'category' }), open: openDraft, send: () => show({ at: 'send' }),
 				});
 			case 'object': {
 				const { objects, index } = view;
@@ -195,7 +195,7 @@ async function start(): Promise<void> {
 			case 'draft':
 				return formOf(view.draft);
 			case 'send':
-				return sendOf(view.category);
+				return sendContents();
 		}
 	}
 	function formOf(draft: Draft): Node[] {
@@ -224,10 +224,11 @@ async function start(): Promise<void> {
 		const parts = previewOf({ ...draft, texts: {} }, categoryOf(draft), venue).subtitle!.split(', ');
 		return { room: parts.slice(0, -1).join(', ') || undefined, level: parts.at(-1) ?? level };
 	}
-	function sendOf(category: OwnCategory): Node[] {
-		const chosen = drafts.filter((d) => d.category === category.id && !d.isSent);
+	function sendContents(): Node[] {
+		const unsent = drafts.filter((d) => !d.isSent);
+		const { drafts: chosen, additions, link } = issueFor(unsent, categories);
 		return sendCard({
-			category, drafts: chosen, back: home, say: (text) => say(text, false),
+			drafts: chosen, left: unsent.length - chosen.length, additions, link, back: home,
 			sent: () => {
 				for (const draft of chosen) draft.isSent = true;
 				store();
@@ -235,7 +236,7 @@ async function start(): Promise<void> {
 				say('Thank you! They stay here until they are on the map.');
 			},
 			save: import.meta.env.DEV ? async () => {
-				const answer = await fetch(new URL('map.json', document.baseURI), { method: 'PUT', body: JSON.stringify({ category: category.id, lines: linesOf(chosen) }) });
+				const answer = await fetch(new URL('map.json', document.baseURI), { method: 'PUT', body: JSON.stringify(additions) });
 				if (!answer.ok) return say(`Not saved: ${await answer.text()}`);
 				drafts = drafts.filter((d) => !chosen.includes(d));
 				store();

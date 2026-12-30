@@ -2,10 +2,10 @@
 import type { OwnCategory } from '../../scripts/edits.ts';
 import icons from '../map/icons.json';
 import { element } from '../ui/dom.ts';
-import { linesOf, type Draft, type TextName } from './drafts.ts';
+import { MAX_LENGTH, type Draft, type TextName } from './drafts.ts';
 import type { MapObject } from './objects.ts';
+import { REPOSITORY, type Addition } from './proposal.ts';
 
-const REPOSITORY = 'https://github.com/c3map/40c3';
 const GUIDE = `${REPOSITORY}/blob/main/map/README.md`;
 
 const button = (text: string, className: string, onclick: () => void) => element('button', text, { type: 'button', className, onclick });
@@ -26,14 +26,13 @@ function symbol(icon: string): SVGElement {
 	return svg;
 }
 
-export const fileOf = (category: OwnCategory) => `map/places/${category.id}.geojsonl`;
 const nameOf = (draft: Draft, category: OwnCategory) => draft.texts.name?.trim() || category.name;
 
 export interface Start {
 	drafts: { draft: Draft; category: OwnCategory }[];
 	add(): void;
 	open(draft: Draft): void;
-	send(category: OwnCategory): void;
+	send(): void;
 }
 export function startCard({ drafts, add, open, send }: Start): Node[] {
 	const list = (isSent: boolean) => {
@@ -45,16 +44,14 @@ export function startCard({ drafts, add, open, send }: Start): Node[] {
 		}))] : [];
 	};
 	const [unsent, sent] = [list(false), list(true)];
-	const ready = [...new Set(drafts.filter(({ draft }) => !draft.isSent).map(({ category }) => category))];
 	return [
 		element('h2', 'Edit the map'),
 		element('p', 'Tap something on the map to see its data, or add a place that is missing.'),
-		actions(button('Add a place', ready.length ? 'secondary' : 'primary', add), link('How the data works', GUIDE)),
+		actions(button('Add a place', unsent.length ? 'secondary' : 'primary', add), link('How the data works', GUIDE)),
 		...(unsent.length ? [
-			element('h3', 'Only on this device'), ...unsent,
-			...ready.map((category) => actions(button(ready.length > 1 ? `Send to “${category.name}”` : 'Send', 'primary', () => send(category)))),
+			element('h3', 'Only on this device'), ...unsent, actions(button('Send', 'primary', send)),
 		] : []),
-		...(sent.length ? [element('h3', 'Proposed, but not on the map yet'), ...sent] : []),
+		...(sent.length ? [element('h3', 'Sent, but not on the map yet'), ...sent] : []),
 	];
 }
 
@@ -93,10 +90,10 @@ export interface Form {
 export function draftCard({ draft, category, where, changed, move, remove, done }: Form): Node[] {
 	const field = (name: TextName, label: string, placeholder = '', rows = 0) => {
 		const props = {
-			value: draft.texts[name] ?? '', placeholder,
+			value: draft.texts[name] ?? '', placeholder, maxLength: MAX_LENGTH[name],
 			oninput: () => {
 				draft.texts[name] = input.value;
-				// After a change, it is no longer what was proposed.
+				// After a change, it is no longer what was sent.
 				delete draft.isSent;
 				changed();
 			},
@@ -120,54 +117,41 @@ export function draftCard({ draft, category, where, changed, move, remove, done 
 	];
 }
 
-/**
- * Returns whether it worked. This is the old way to copy, because the new one takes a moment, and by then another tab with
- * GitHub is in front, which makes browsers refuse it.
- */
-function copy(text: string): boolean {
-	const area = element('textarea', '', { value: text, readOnly: true });
-	area.style.position = 'fixed';
-	area.style.opacity = '0';
-	document.body.append(area);
-	area.select();
-	area.setSelectionRange(0, text.length);
-	const isCopied = document.execCommand('copy');
-	area.remove();
-	return isCopied;
-}
-
 export interface Send {
-	category: OwnCategory;
+	/** Everything that fits into the link, which GitHub limits. */
 	drafts: Draft[];
+	/** How many have to be sent afterwards. */
+	left: number;
+	additions: Addition[];
+	link: string;
 	back(): void;
-	/** They were proposed on GitHub. */
+	/** They were confirmed on GitHub. */
 	sent(): void;
-	/** Only while developing: writes them into the file. */
+	/** Only while developing: writes them into the files. */
 	save?: () => void;
-	/** Shows a message that stays. */
-	say(text: string): void;
 }
-export function sendCard({ category, drafts, back, sent, save, say }: Send): Node[] {
-	const lines = linesOf(drafts);
-	const file = fileOf(category);
-	const shown = element('textarea', '', { value: lines, readOnly: true, rows: Math.min(6, drafts.length + 1), className: 'lines' });
-	shown.setAttribute('aria-label', `New lines for ${file}`);
-	const head = [closeButton(back), element('h2', drafts.length > 1 ? `${drafts.length} new places` : 'One new place'), element('span', `Lines for ${file}`, { className: 'subtitle' }), shown];
-	if (save) return [...head, actions(button('Save in the file', 'primary', save))];
+export function sendCard({ drafts, left, additions, link: href, back, sent, save }: Send): Node[] {
+	const lines = element('textarea', '', { value: additions.map((a) => a.lines).join(''), readOnly: true, rows: 5, className: 'lines' });
+	lines.setAttribute('aria-label', 'New lines');
+	const title = [closeButton(back), element('h2', drafts.length > 1 ? `Send ${drafts.length} places` : 'Send one place')];
+	const details = element('details', '', {}, element('summary', 'Show the lines for the map'), lines);
+	if (save) return [...title, element('p', 'They go directly into the files in map/places/.'), actions(button('Save in the files', 'primary', save)), details];
 
-	const open = link('Copy and open GitHub', `${REPOSITORY}/edit/main/${file}`, 'primary');
+	const before = element('div', '', {},
+		element('p', 'GitHub opens with everything filled in, and you only have to confirm it there. You need an account. Its name and the places will be public.'),
+		...(left ? [element('p', `More do not fit at once. Please send the other ${left} afterwards.`)] : []),
+	);
+	const open = link('Open GitHub', href, 'primary');
+	const after = element('div', '', { hidden: true },
+		element('p', 'Have you confirmed it on GitHub?'),
+		actions(button('Yes, it is sent', 'primary', sent), button('Not yet', 'secondary', back)),
+	);
+	const first = actions(open);
 	open.addEventListener('click', () => {
-		if (!copy(lines)) say('The lines could not be copied. Please select and copy them by hand.');
+		before.hidden = first.hidden = true;
+		after.hidden = false;
 	});
-	return [
-		...head,
-		element('ol', '', {},
-			element('li', 'Copy the lines and open the file. You need a GitHub account.'),
-			element('li', 'Paste them at the very start of the file.'),
-			element('li', 'Choose “Commit changes…”, and propose them as a pull request.'),
-		),
-		actions(open, button('I have proposed them', 'secondary', sent)),
-	];
+	return [...title, before, first, after, details];
 }
 
 const ORIGINS: [RegExp, string][] = [

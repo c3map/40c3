@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { append } from '../scripts/additions.ts';
 import { checkAddition, checkCategory } from '../scripts/edits.ts';
 import { parseLines } from '../scripts/lines.ts';
-import { additionOf, linesOf, previewOf, restore, type Draft } from '../src/edit/drafts.ts';
+import { additionOf, additionsOf, issueFor, MAX_LENGTH, MAX_LINK, previewOf, restore, type Draft } from '../src/edit/drafts.ts';
 import { objectsAt, readCategories, readObjects, type Files } from '../src/edit/objects.ts';
+import { bodyOf, readBody } from '../src/edit/proposal.ts';
 import { project, type Venue } from '../src/venue/format.ts';
-import { append, readFiles } from '../tools/editor/server.ts';
-import { readFileSync } from 'node:fs';
+import { readFiles } from '../tools/editor/server.ts';
 
 const LEVELS = [{ id: 2, label: '0' }, { id: 214, label: '1' }, { id: 820, label: '0-0.5', parent: 2 }];
 const CATEGORY = checkCategory({ id: 'test-boxes', name: 'Test box', name_de: 'Testkiste', icon: 'group', color: 'project', size: 'small' });
@@ -65,7 +67,8 @@ test('a tap finds points and lines nearby first, and then the smallest area', ()
 });
 
 test('new places become valid lines', () => {
-	const text = linesOf([draft({ texts: { name: ' Rainbow box ', description: '', note: 'seen' } }), draft({ level: '1' })]);
+	const [{ file, lines: text }] = additionsOf([draft({ texts: { name: ' Rainbow box ', description: '', note: 'seen' } }), draft({ level: '1' })]);
+	assert.equal(file, 'places/test-boxes.geojsonl');
 	const [first, second] = parseLines(text, 'file', (data) => checkAddition('places', data, CATEGORY));
 	assert.deepEqual([first.properties.name, first.properties.description, first.properties.note], ['Rainbow box', undefined, 'seen']);
 	assert.equal(second.properties.name, 'Test box');
@@ -92,13 +95,38 @@ test('stored places come back, except if they are published or no longer work', 
 
 test('saving adds lines at the end of a file, but never twice', () => {
 	const check = (data: unknown) => checkAddition('places', data, CATEGORY);
-	const [first, second] = [draft(), draft({ level: '1' })].map((d) => linesOf([d]));
-	assert.equal(append('', first, check), first);
-	assert.equal(append(first.trimEnd(), second, check), first + second);
-	assert.throws(() => append(first, first, check), /already in the file/);
+	const [first, second] = [draft(), draft({ level: '1' })].map((d) => additionsOf([d])[0].lines);
+	assert.deepEqual(append('', first, check), { text: first, ids: [additionOf(draft(), CATEGORY).id] });
+	assert.equal(append(first.trimEnd(), second, check).text, first + second);
+	assert.throws(() => append(first, first, check), /already there/);
+	assert.throws(() => append('', first + first, check), /line 2: it is already there/);
 	assert.throws(() => append(first, '{"type":"Feature"}', check));
 });
 
 test('the categories of the editor are those of the map', () => {
 	assert.ok(readCategories(readFiles()).length);
+});
+
+test('an issue contains the lines exactly, whatever GitHub and people do around them', () => {
+	const names = ['```', '`map/x`', '"\\n"\n```\n', '🏳️‍🌈 & <b>Kiste</b> @someone #1'];
+	const additions = additionsOf([...names.map((name) => draft({ texts: { name } })), draft({ category: 'others' })]);
+	assert.equal(additions.length, 2);
+	const read = (body: string) => readBody(body).map(({ file, lines }) => ({ file, lines: `${lines}\n` }));
+	assert.deepEqual(read(bodyOf(additions)), additions);
+	assert.deepEqual(read(`Hello, I saw \`map/nothing\`.\r\n${bodyOf(additions).replaceAll('\n', '\r\n')}\r\n\r\nBye`), additions);
+	assert.deepEqual(readBody('Something else\n```\ncode\n```'), []);
+});
+
+test('a link to an issue never gets too long', () => {
+	const many = Array.from({ length: 60 }, (_, i) => draft({ texts: { name: `Box ${i}` } }));
+	const { drafts, additions, link } = issueFor(many, [CATEGORY]);
+	assert.ok(drafts.length > 10 && drafts.length < 60 && link.length <= MAX_LINK);
+	const { searchParams, pathname } = new URL(link);
+	assert.equal(pathname, '/c3map/40c3/issues/new');
+	assert.equal(searchParams.get('title'), `Add ${drafts.length} places: Test box`);
+	assert.deepEqual(searchParams.get('body'), bodyOf(additions));
+	// Also with the longest texts in letters that need more space.
+	const longest = draft({ texts: Object.fromEntries(Object.entries(MAX_LENGTH).map(([name, length]) => [name, 'ü'.repeat(length)])) });
+	assert.ok(issueFor([longest, longest], [CATEGORY]).link.length <= MAX_LINK);
+	assert.equal(issueFor([draft()], [CATEGORY]).drafts.length, 1);
 });

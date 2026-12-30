@@ -3,6 +3,7 @@ import { checkAddition, checkEdit, looksOf, type OwnCategory } from '../../scrip
 import { formatLines, type Line } from '../../scripts/lines.ts';
 import { unproject, type Location, type Point, type Venue } from '../venue/format.ts';
 import { surroundings } from '../venue/places.ts';
+import { linkTo, type Addition } from './proposal.ts';
 
 export interface Draft {
 	/** The id of a line in map/categories.jsonl. */
@@ -12,11 +13,13 @@ export interface Draft {
 	/** Longitude and latitude. */
 	position: Point;
 	texts: Partial<Record<TextName, string>>;
-	/** Somebody has proposed it on GitHub. */
+	/** It is in an issue on GitHub. */
 	isSent?: true;
 }
 export const TEXTS = ['name', 'name_de', 'description', 'note'] as const;
 export type TextName = (typeof TEXTS)[number];
+/** So that every place fits into a link. */
+export const MAX_LENGTH: Record<TextName, number> = { name: 80, name_de: 80, description: 250, note: 200 };
 
 const featureOf = ({ level, position, texts }: Draft) => ({
 	type: 'Feature',
@@ -24,8 +27,31 @@ const featureOf = ({ level, position, texts }: Draft) => ({
 	geometry: { type: 'Point', coordinates: position },
 });
 
-/** The lines for a file in map/places/. */
-export const linesOf = (drafts: Draft[]): string => formatLines(drafts.map((draft) => checkEdit('places', featureOf(draft))));
+/** New lines for the files in map/places/. */
+export const additionsOf = (drafts: Draft[]): Addition[] => [...new Set(drafts.map((d) => d.category))].map((category) => ({
+	file: `places/${category}.geojsonl`,
+	lines: formatLines(drafts.filter((d) => d.category === category).map((draft) => checkEdit('places', featureOf(draft)))),
+}));
+
+/**
+ * GitHub answers longer links with an error. For people who are not signed in, 4493 characters worked and 5345 did not,
+ * because the whole link becomes a part of the link to the login.
+ */
+export const MAX_LINK = 4500;
+
+/** The first places that fit into a link to a new issue, but always at least one. */
+export function issueFor(drafts: Draft[], categories: Pick<OwnCategory, 'id' | 'name'>[]): { drafts: Draft[]; additions: Addition[]; link: string } {
+	let last;
+	for (let count = 1; count <= drafts.length; count++) {
+		const some = drafts.slice(0, count);
+		const names = categories.filter((c) => some.some((d) => d.category === c.id)).map((c) => c.name);
+		const additions = additionsOf(some);
+		const link = linkTo(`${count > 1 ? `Add ${count} places` : 'Add a place'}: ${names.join(', ')}`, additions);
+		if (last && link.length > MAX_LINK) break;
+		last = { drafts: some, additions, link };
+	}
+	return last!;
+}
 
 /** The same as in the file, with everything that comes from the category. */
 export const additionOf = (draft: Draft, category: OwnCategory): Line => checkAddition('places', featureOf(draft), category);
