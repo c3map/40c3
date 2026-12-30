@@ -7,7 +7,8 @@ Next, in this order:
 
 1. **Corrections:** rename, move or hide what comes from c3nav.
 2. **Shapes:** areas, walls and doors. The drawing mode of `npm run compare` moves there.
-3. **Paths from other people:** those in `map/routes/drawn.geojsonl` are only shown. Changing them means editing the file.
+3. **Live route:** from a start to the pointer, while one changes the paths.
+4. **Previews:** how every place is connected with the paths, and where the open floors are free, slow or blocked.
 
 ## An easy way for contributions
 

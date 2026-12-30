@@ -4,7 +4,7 @@ import { metres, minutes } from '../ui/directions.ts';
 import { element } from '../ui/dom.ts';
 import { WAYS, type Way } from '../venue/format.ts';
 import { actions, button, closeButton, link } from './cards.ts';
-import type { PathObject } from './paths.ts';
+import type { Hint, Joint, PathObject } from './paths.ts';
 import { REPOSITORY } from './proposal.ts';
 
 /** They have to be visible on light and dark maps. */
@@ -40,39 +40,45 @@ function choice(path: PathObject, names: Names, open: (id: string) => void, prob
 }
 const warnings = (problems: string[]) => problems.map((text) => element('p', `⚠ ${text}`, { className: 'error' }));
 
+/** What the colours mean. */
+const legend = () => element('p', '', { className: 'legend' }, ...WAYS.map((kind) => element('span', '', {}, swatch(kind), document.createTextNode(NAMES[kind]))));
+const kindButtons = (current: Way, choose: (kind: Way) => void) => element('p', '', { className: 'tools' }, ...WAYS.map((kind) => {
+	const result = button('', 'tool', () => choose(kind));
+	result.append(swatch(kind), NAMES[kind]);
+	result.setAttribute('aria-pressed', String(kind === current));
+	return result;
+}));
+
+const HINTS: Record<Hint['kind'], string> = { close: 'Almost joined', touch: 'On a path, but not joined', crossing: 'Paths cross without a point', apart: 'Not connected with the rest' };
+/** More are not helpful in a list. */
+const MAX_HINTS = 8;
+
 export interface PathList {
 	names: Names;
 	changed: PathObject[];
 	problems: Map<string, string[]>;
 	lost: string[];
+	hints: Hint[];
 	isSent: boolean;
-	canUndo: boolean;
 	open(id: string): void;
-	draw(kind: Way): void;
-	try(): void;
-	undo(): void;
+	show(hint: Hint): void;
 	send(): void;
 	close(): void;
 }
-export function listCard({ names, changed, problems, lost, isSent, canUndo, open, draw, try: tryRoute, undo, send, close }: PathList): Node[] {
+export function listCard({ names, changed, problems, lost, hints, isSent, open, show, send, close }: PathList): Node[] {
 	return [
 		closeButton(close),
 		element('h2', 'Paths for the directions'),
 		// On phones, the changes would not be visible below it.
-		...(changed.length ? [] : [element('p', 'They lead through doors and between floors. In open halls, the directions also find their own way between the tables. Tap a path or a point to change it.')]),
-		element('h3', 'Draw'),
-		element('p', '', { className: 'tools' }, ...WAYS.map((kind) => {
-			const result = button('', 'tool', () => draw(kind));
-			result.append(swatch(kind), NAMES[kind]);
-			return result;
-		})),
+		...(changed.length ? [] : [element('p', 'They lead through doors and between floors. In open halls, the directions also find their own way between the tables. Tap a path or a point to change it.'), legend()]),
 		...(changed.length ? [element('h3', isSent ? 'Sent, but not on the map yet' : 'Only on this device'), list(changed.map((path) => choice(path, names, open, problems.get(path.id))))] : []),
 		...(lost.length ? warnings([`With these changes, no way leads to ${lost.slice(0, 5).join(', ')}${lost.length > 5 ? ` and ${lost.length - 5} more rooms` : ''}.`]) : []),
-		actions(
-			button('Try a route', changed.length ? 'secondary' : 'primary', tryRoute),
-			...(changed.length && !isSent ? [button('Send', 'primary', send)] : []),
-			...(canUndo ? [button('Undo', 'link', undo)] : []),
-		),
+		...(changed.length && !isSent ? [actions(button('Send', 'primary', send))] : []),
+		...(hints.length ? [element('h3', 'Check'), list(hints.slice(0, MAX_HINTS).map((hint) => {
+			const result = button('', 'choice', () => show(hint));
+			result.append(element('span', '', { className: `spot ${hint.kind === 'apart' ? 'apart' : ''}` }), `${HINTS[hint.kind]}, floor ${names.labelOf(hint.floor)}`);
+			return result;
+		})), ...(hints.length > MAX_HINTS ? [element('p', `And ${hints.length - MAX_HINTS} more.`, { className: 'subtitle' })] : [])] : []),
 	];
 }
 
@@ -82,16 +88,14 @@ export interface OnePath {
 	problems: string[];
 	setKind(kind: Way): void;
 	setNote(note: string): void;
-	/** Missing if it cannot be changed here. */
-	toggle?(): void;
-	turn?(): void;
-	remove?(): void;
+	/** Closes or opens it, or deletes a new one. */
+	toggle(): void;
+	turn(): void;
 	close(): void;
 }
-export function pathCard({ names, path, problems, setKind, setNote, toggle, turn, remove, close }: OnePath): Node[] {
-	const { file, row, corrected, state, kind } = path;
+export function pathCard({ names, path, problems, setKind, setNote, toggle, turn, close }: OnePath): Node[] {
+	const { file, row, corrected, state, kind, isFixed } = path;
 	const place = (name: string, at: number) => element('p', '', {}, link(`map/${name}, line ${at}`, `${REPOSITORY}/blob/main/map/${name}#L${at}`));
-	const isOurs = Boolean(toggle ?? remove);
 	const isClosed = state === 'closed';
 	const note = element('input', '', { type: 'text', value: path.note ?? '', maxLength: 200, placeholder: 'How do you know it?', oninput: () => setNote(note.value) });
 	return [
@@ -102,63 +106,81 @@ export function pathCard({ names, path, problems, setKind, setNote, toggle, turn
 		...(corrected ? [place('corrections.geojsonl', corrected)] : []),
 		...(isClosed ? [element('p', 'Closed: no route uses it.')] : []),
 		...warnings(problems),
-		...(isOurs && !isClosed ? [element('p', '', { className: 'tools' }, ...WAYS.map((way) => {
-			const result = button('', 'tool', () => setKind(way));
-			result.append(swatch(way), NAMES[way]);
-			result.setAttribute('aria-pressed', String(way === kind));
-			return result;
-		}))] : []),
-		...(isOurs && state ? [element('label', 'Note for other editors', {}, note)] : []),
-		...(isOurs ? [actions(
-			button('Done', 'primary', close),
-			...(toggle ? [button(isClosed ? 'Open again' : 'Close this path', 'secondary', toggle)] : []),
-			...(turn && !isClosed ? [button('Turn around', 'secondary', turn)] : []),
-			...(remove ? [button('Delete', 'link', remove)] : []),
-		)] : [element('p', '', {}, link('Change it on GitHub', `${REPOSITORY}/edit/main/map/${isClosed ? 'corrections.geojsonl' : file}`))]),
+		...(isFixed ? [element('p', '', {}, link('Change it on GitHub', `${REPOSITORY}/edit/main/map/${isClosed ? 'corrections.geojsonl' : file}`))] : [
+			...(isClosed ? [] : [kindButtons(kind, setKind), element('p', 'Drag a small circle in the middle of the path to add a point.', { className: 'subtitle' })]),
+			...(state ? [element('label', 'Note for other editors', {}, note)] : []),
+			actions(
+				button('Done', 'primary', close),
+				...(kind === 'escalator' && !isClosed ? [button('Turn around', 'secondary', turn)] : []),
+				button(state === 'new' ? 'Delete' : isClosed ? 'Open again' : 'Close this path', 'secondary', toggle),
+			),
+		]),
 	];
 }
 
 export interface OnePoint {
 	names: Names;
+	joint: Joint;
 	paths: PathObject[];
-	room?: number;
-	floor: number;
+	hints: Hint[];
+	canMove: boolean;
 	open(id: string): void;
-	/** Missing if it cannot be changed here. */
-	move?(): void;
-	/** Missing if it has not been moved. */
-	reset?(): void;
+	join(hint: Hint): void;
+	remove(): void;
+	separate(): void;
 	close(): void;
 }
-export const pointCard = ({ names, paths, room, floor, open, move, reset, close }: OnePoint): Node[] => [
-	closeButton(close),
-	element('h2', paths.length > 1 ? `A point of ${paths.length} paths` : 'The end of a path'),
-	element('span', [names.roomName(room), `Level ${names.labelOf(floor)}`].filter(Boolean).join(', '), { className: 'subtitle' }),
-	...(move ? [actions(button('Move', 'primary', move), ...(reset ? [button('Put it back', 'secondary', reset)] : []))]
-		: [element('p', 'It cannot be moved here, because one of these paths is in a file for our own paths. Tap it to see where.')]),
-	list(paths.map((path) => choice(path, names, open))),
+export function pointCard({ names, joint, paths, hints, canMove, open, join, remove, separate, close }: OnePoint): Node[] {
+	const { arms, room, floor } = joint;
+	return [
+		closeButton(close),
+		element('h2', arms > 1 ? (paths.length > 1 ? `${paths.length} paths meet here` : 'A point of a path') : 'The end of a path'),
+		element('span', [names.roomName(room), `Level ${names.labelOf(floor)}`].filter(Boolean).join(', '), { className: 'subtitle' }),
+		...hints.flatMap((hint) => [...warnings([hint.text]), ...(hint.join ? [actions(button('Join', 'primary', () => join(hint)))] : [])]),
+		...(canMove ? [
+			element('p', 'Drag it to move it. If you drop it on another point or on a path, both are joined.'),
+			actions(button('Remove', 'secondary', remove), ...(paths.length > 1 ? [button('Separate', 'secondary', separate)] : [])),
+		] : [element('p', 'It cannot be moved here, because one of these paths can only be changed in its file. Tap it to see where.')]),
+		list(paths.map((path) => choice(path, names, open))),
+	];
+}
+
+export const separateCard = (names: Names, paths: PathObject[], choose: (id: string) => void, cancel: () => void): Node[] => [
+	closeButton(cancel),
+	element('h2', 'Which path should end earlier?'),
+	element('p', 'Then it is no longer connected here.'),
+	list(paths.map((path) => choice(path, names, choose))),
 ];
 
-export const moveCard = (cancel: () => void): Node[] => [
-	closeButton(cancel),
-	element('h2', 'Where is it instead?'),
-	element('p', 'Tap the new position. All paths that end here move with it.'),
+export const hintCard = ({ text, join }: Hint, fix: () => void, close: () => void): Node[] => [
+	closeButton(close),
+	element('h2', 'Not connected'),
+	...warnings([text]),
+	element('p', join ? 'If one can walk from one to the other here, join them.' : 'It has to be changed in its file.'),
+	...(join ? [actions(button('Join', 'primary', fix), button('Leave it', 'secondary', close))] : []),
+];
+
+export const removeCard = (close: () => void): Node[] => [
+	closeButton(close),
+	element('h2', 'Remove'),
+	element('p', 'Tap a point: it goes away, and the path stays. Tap a path to remove all of it.'),
 ];
 
 export interface Drawing {
 	kind: Way;
 	count: number;
+	setKind(kind: Way): void;
 	finish(): void;
-	back(): void;
 	cancel(): void;
 }
-export const drawCard = ({ kind, count, finish, back, cancel }: Drawing): Node[] => [
+export const drawCard = ({ kind, count, setKind, finish, cancel }: Drawing): Node[] => [
 	closeButton(cancel),
 	element('h2', `Draw ${TOOLS[kind]}`),
+	...(count ? [] : [kindButtons(kind, setKind)]),
 	element('p', kind === 'walk'
-		? 'Tap from room to room, through the doors. Start and end at a point that is there already, if you can. A second tap on the last point finishes it.'
+		? 'Tap from room to room, through the doors. A green ring shows that a point joins what is there already. A second tap on the last point finishes it.'
 		: count ? 'Now choose the floor of the other end, and tap it.' : `Tap the start${kind === 'escalator' ? ', where people step on' : ''}. After that, choose the other floor and tap the end.`),
-	...(count ? [actions(...(kind === 'walk' && count > 1 ? [button('Done', 'primary', finish)] : []), button('Remove the last point', 'secondary', back))] : []),
+	...(kind === 'walk' && count > 1 ? [actions(button('Done', 'primary', finish))] : []),
 ];
 
 export interface Attempt {

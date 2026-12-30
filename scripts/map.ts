@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { OWN_IDS, type EditKind, type Point } from '../src/venue/format.ts';
 import type { Category, Group, LabelStyle, Level, MapInfo } from './c3nav.ts';
-import { applyEdits, checkAddition, checkCategory, checkCorrection, FARTHEST, FOLDERS, isKnownId, type Folder, type Merged, type OwnCategory } from './edits.ts';
+import { applyEdits, applyPathEdits, checkAddition, checkCategory, checkCorrection, FARTHEST, FOLDERS, isKnownId, isOwnPath, type Folder, type Merged, type OwnCategory } from './edits.ts';
 import { changePositions, parseLines, type Geometry, type Line } from './lines.ts';
 import { exactInverse, exactProjection } from './projection.ts';
 
@@ -170,16 +170,17 @@ export function readMap({ withEdits = true } = {}) {
 	}
 	const bases = readBases();
 	const corrections = withEdits ? readCorrections(bases, checkPosition) : [];
-	const merge = (folder: Folder): Merged[] => applyEdits(
-		bases[folder],
-		withEdits ? [...readAdditions(folder, checkPosition), ...corrections.filter((c) => c.folder === folder).map((c) => c.line)] : [],
-		(text) => problems.push(`map/${CORRECTIONS}: ${text}`),
-	);
+	const merge = (folder: Folder): Merged[] => {
+		const additions = withEdits ? readAdditions(folder, checkPosition) : [];
+		const ours = corrections.filter((c) => c.folder === folder).map((c) => c.line);
+		const report = (text: string) => problems.push(`map/${CORRECTIONS}: ${text}`);
+		return folder === 'routes' ? applyPathEdits(bases.routes, additions, ours, report) : applyEdits(bases[folder], [...additions, ...ours], report);
+	};
 
 	/** The level of an object from its own property, or from its room. */
 	function toItem({ id, properties, geometry, isDrawn, hasMoved }: Merged, folder: Folder, levelOfRoom: (id: number) => number | undefined): Item[] {
 		const { level: label, label_at, groups: chosen, label_style, to_level, ...others } = properties;
-		const file = isKnownId(id) ? CORRECTIONS : `${folder}/${others.category ? `${others.category}.geojsonl` : ''}`;
+		const file = isKnownId(id) && !isOwnPath(id) ? CORRECTIONS : `${folder}/${others.category ? `${others.category}.geojsonl` : ''}`;
 		const name = `map/${file}: ${id ?? 'an object without an id'}${others.name ? ` (${others.name})` : ''}`;
 		const level = label === undefined ? levelOfRoom(others.room ?? others.rooms?.[0]) : levelId(label);
 		if (level === undefined) {

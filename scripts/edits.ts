@@ -88,6 +88,9 @@ function idOf(data: any): Id {
 /** Whether an object is from c3nav or from a script, and not one that somebody has added. */
 export const isKnownId = (id: Id) => (typeof id === 'number' ? id < OWN_IDS : id !== undefined);
 
+/** Whether a path is from the editor. Its id makes it possible to correct it later. */
+export const isOwnPath = (id: Id) => typeof id === 'string' && /^path-[a-z0-9]{4,}$/.test(id);
+
 /** Returns an addition or a correction in a uniform format, or throws an error that says what is wrong with it. */
 export function checkEdit(folder: Folder, data: any): Line {
 	const id = idOf(data);
@@ -187,7 +190,13 @@ function idFor(...parts: unknown[]): number {
 /** An object that c3nav does not have. A place gets from its category what it does not say itself. */
 export function checkAddition(folder: Folder, data: any, category?: OwnCategory): Line {
 	const line = checkEdit(folder, data);
-	if (isKnownId(line.id)) throw new Error(`"id" has to be a number from ${OWN_IDS} on. Corrections of c3nav's objects belong into map/corrections.geojsonl.`);
+	if (folder === 'routes' && isOwnPath(line.id)) {
+		if (!line.geometry) throw new Error('it has no geometry. Corrections of other paths belong into map/corrections.geojsonl.');
+		if (!line.properties.level) throw new Error('"level" is missing, for example "0".');
+	} else if (isKnownId(line.id)) {
+		const example = folder === 'routes' ? 'like "path-1a2b3c", or ' : '';
+		throw new Error(`"id" has to be ${example}a number from ${OWN_IDS} on. Corrections of c3nav's objects belong into map/corrections.geojsonl.`);
+	}
 	if (!category) return line;
 	const { id, properties, geometry } = line;
 	for (const name of ['groups', 'label_style']) {
@@ -204,7 +213,7 @@ export function checkCorrection(data: any, folderOf: (id: Id) => Folder | undefi
 	const id = idOf(data);
 	if (id === undefined) throw new Error('"id" is missing. It says which object of c3nav is wrong. New objects belong into the folders, see map/README.md.');
 	if (!isKnownId(id)) throw new Error(`${id} is not from c3nav. Change its own line instead.`);
-	const possible = typeof id === 'number' ? (data.geometry?.type === 'Point' ? 'places' : 'areas') : /^opening-/.test(id) ? 'areas' : /^\d+-\d+$/.test(id) ? 'routes' : 'furniture';
+	const possible = typeof id === 'number' ? (data.geometry?.type === 'Point' ? 'places' : 'areas') : /^opening-/.test(id) ? 'areas' : /^\d+-\d+$/.test(id) || isOwnPath(id) ? 'routes' : 'furniture';
 	const folder = folderOf(id) ?? possible;
 	return { folder, line: checkEdit(folder, data) };
 }
@@ -261,6 +270,12 @@ export function applyEdits(base: Line[], edits: Line[], problem: (text: string) 
 	return [...result.values()];
 }
 
+/** The collected paths and the ones that people have added. Those from the editor have an id, so they can be corrected, too. */
+export function applyPathEdits(collected: Line[], additions: Line[], corrections: Line[], problem?: (text: string) => void): Merged[] {
+	const fromEditor = additions.filter((line) => isOwnPath(line.id) && !line.properties.hidden).map((line) => ({ ...line, isDrawn: true }));
+	return applyEdits([...collected, ...fromEditor], [...additions.filter((line) => !isOwnPath(line.id)), ...corrections], problem);
+}
+
 /**
  * Corrections that somebody has to look at, because c3nav has changed the same thing between two versions of its map, or
  * no longer has the object. Changes of everything else do no harm.
@@ -268,7 +283,7 @@ export function applyEdits(base: Line[], edits: Line[], problem: (text: string) 
 export function outdatedEdits(edits: Line[], before: Line[], after: Line[]): { id: number | string; name?: string; changes: string[] }[] {
 	const [old, now] = [before, after].map((lines) => new Map(lines.map((line) => [line.id, line])));
 	return edits.flatMap(({ id, properties: { hidden, note, ...properties }, geometry }) => {
-		if (id === undefined || !isKnownId(id)) return [];
+		if (id === undefined || !isKnownId(id) || isOwnPath(id)) return [];
 		const [was, is] = [old.get(id), now.get(id)];
 		const name = (is ?? was)?.properties.name;
 		if (!is) return [{ id, name, changes: ['removed'] }];

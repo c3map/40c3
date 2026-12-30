@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
-import { button, card, expect, pixelOf, reload, tapAt, test, title } from './fixtures.ts';
-import { BOOTH, floorOf, LOFT, PATH_END, type TestPlace } from './venue.ts';
+import { project } from '../src/venue/format.ts';
+import { button, card, dragTo, expect, pixelOf, reload, tapAt, test, title } from './fixtures.ts';
+import { BOOTH, floorOf, LOFT, PATH_END, projection, type TestPlace } from './venue.ts';
 
 /** The booth is on a wall. This is next to it. */
 const inHall = { at: [BOOTH.at[0] - 1, BOOTH.at[1] + 3] as TestPlace['at'] };
@@ -57,13 +58,19 @@ test('a path can be closed and opened again', async ({ page }) => {
 	await expect(button(page, 'Send')).toHaveCount(0);
 });
 
-test('a point moves all paths that end there, and can be put back', async ({ page }) => {
+/** On phones, one has to select a point first. Otherwise, one would move points instead of the map. */
+async function drag(page: Page, from: Pick<TestPlace, 'at'>, to: Pick<TestPlace, 'at'>): Promise<void> {
+	const [a, b] = [await pixelOf(page, from), await pixelOf(page, to)];
+	await dragTo(page, a, b);
+}
+
+test('a dragged point takes all its paths with it', async ({ page }) => {
 	await open(page);
 	await tap(page, LOFT);
-	await expect(title(page)).toHaveText('A point of 2 paths');
-	await button(page, 'Move').click();
-	await tap(page, beside(LOFT, 0, -2));
-	await expect(button(page, 'Put it back')).toBeVisible();
+	await expect(title(page)).toHaveText('2 paths meet here');
+	await drag(page, LOFT, beside(LOFT, 0, -2));
+	await expect(card(page)).toContainText(`${NAMES.stairs}, changed`);
+	await expect(card(page)).toContainText(`${NAMES.walkway}, changed`);
 	await button(page, 'Close').click();
 	const lines = await sentLines(page);
 	expect(lines.map((line) => line.id)).toEqual(['1-2', '2-3']);
@@ -71,12 +78,69 @@ test('a point moves all paths that end there, and can be put back', async ({ pag
 	expect(lines[0].geometry.coordinates[1]).toEqual(lines[1].geometry.coordinates[0]);
 	expect(lines[0].geometry.coordinates[1][2]).toBe(7);
 
-	await tap(page, beside(LOFT, 0, -2));
-	await button(page, 'Put it back').click();
-	await button(page, 'Close').click();
-	await expect(button(page, 'Send')).toHaveCount(0);
 	await button(page, 'Undo').click();
+	await expect(button(page, 'Send')).toHaveCount(0);
+	await expect(button(page, 'Undo')).toBeDisabled();
+	await button(page, 'Redo').click();
 	await expect(button(page, 'Send')).toBeVisible();
+});
+
+test('a path gets a point in the middle, which one can remove again', async ({ page }) => {
+	await open(page);
+	const middle = between(LOFT, PATH_END);
+	await tap(page, middle);
+	await expect(title(page)).toHaveText(NAMES.walkway);
+	await drag(page, middle, beside(middle, 0, -2));
+	await expect(title(page)).toHaveText('A point of a path');
+	await button(page, 'Close').click();
+	const [bent] = await sentLines(page);
+	expect(bent.geometry.coordinates).toHaveLength(3);
+
+	await button(page, 'Remove').click();
+	await tap(page, beside(middle, 0, -2));
+	await button(page, 'Select').click();
+	await expect(card(page)).not.toContainText('Only on this device');
+	// Where two kinds of paths meet, the point has to stay.
+	await button(page, 'Remove').click();
+	await tap(page, LOFT);
+	await expect(page.locator('#message')).toContainText('Two kinds of paths meet here');
+});
+
+test('what is almost joined gets a hint and can be joined, and separated again', async ({ page }) => {
+	const points = [beside(LOFT, 0.5, -0.6), beside(LOFT, 3, -4)].map((p) => project(projection, ...p.at));
+	const stored = { changed: {}, drawn: [{ id: 'path-test01', kind: 'walk', level: floorOf(LOFT).label, points }], sent: [] };
+	await page.addInitScript((text) => {
+		if (!localStorage.getItem('40c3-paths')) localStorage.setItem('40c3-paths', text);
+	}, JSON.stringify(stored));
+	await open(page);
+	await card(page).getByRole('button', { name: 'Almost joined' }).click();
+	await expect(card(page)).toContainText('only 0.8 m from another one, but not connected');
+	await button(page, 'Join').click();
+	await expect(title(page)).toHaveText('3 paths meet here');
+	await button(page, 'Separate').click();
+	await card(page).getByRole('button', { name: `${NAMES.walkway}, new` }).click();
+	await expect(title(page)).toHaveText(NAMES.walkway);
+	await button(page, 'Done').click();
+	await expect(card(page)).not.toContainText('Almost joined');
+});
+
+test('the toolbar covers nothing, and has keys', async ({ page }) => {
+	await open(page);
+	const boxes = await Promise.all(['#tools', '#panel', '#levels', '#colours', '.maplibregl-ctrl-attrib'].map((s) => page.locator(s).boundingBox()));
+	const [tools, ...others] = boxes.map((box) => box!);
+	for (const box of others) {
+		expect(tools.x + tools.width <= box.x || box.x + box.width <= tools.x || tools.y + tools.height <= box.y || box.y + box.height <= tools.y).toBe(true);
+	}
+	await page.keyboard.press('d');
+	await expect(button(page, 'Draw')).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('Escape');
+	await expect(button(page, 'Select')).toHaveAttribute('aria-pressed', 'true');
+	// In a text field, it is only a letter.
+	await page.getByRole('searchbox').press('x');
+	await expect(button(page, 'Remove')).toHaveAttribute('aria-pressed', 'false');
+	await button(page, 'Clear search').click();
+	await button(page, 'Close').click();
+	await expect(page.locator('#tools')).toBeHidden();
 });
 
 /** From the hall of the booth to the other one, which are only connected by stairs. */
@@ -115,6 +179,7 @@ test('new stairs replace closed ones, and both can be sent', async ({ page, cont
 	await context.route('https://github.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'GitHub' }));
 	await open(page, BOOTH);
 	await closeStairs(page);
+	await button(page, 'Draw').click();
 	await button(page, 'Stairs').click();
 	await tap(page, inHall);
 	await expect(card(page)).toContainText('floor of the other end');
@@ -140,16 +205,23 @@ test('new stairs replace closed ones, and both can be sent', async ({ page, cont
 	await expect(button(page, 'Send')).toHaveCount(0);
 });
 
-test('a path without a connection gets a warning, and a second tap finishes a walkway', async ({ page }) => {
+test('a second tap finishes a walkway, and it joins a path that it meets', async ({ page }) => {
 	await open(page);
-	await button(page, 'Walkway').click();
-	await tap(page, beside(LOFT, 1, -2));
-	await tap(page, beside(LOFT, 3, -2));
-	await button(page, 'Remove the last point').click();
-	await tap(page, beside(LOFT, 4, -3));
-	await tap(page, beside(LOFT, 4, -3));
+	await button(page, 'Draw').click();
+	await tap(page, beside(LOFT, 1, -3));
+	await tap(page, beside(LOFT, 3, -3));
+	await button(page, 'Undo').click();
+	await tap(page, between(LOFT, PATH_END));
+	await tap(page, between(LOFT, PATH_END));
 	await expect(title(page)).toHaveText(NAMES.walkway);
-	await expect(card(page).locator('.error')).toContainText(/open halls|not connected/);
+	await expect(card(page)).toContainText('In open halls');
+	await button(page, 'Done').click();
+	const [met, drawn] = await sentLines(page);
+	expect(met.id).toBe('2-3');
+	expect(met.geometry.coordinates).toHaveLength(3);
+	expect(drawn.id).toMatch(/^path-/);
+	expect(drawn.geometry.coordinates[1].slice(0, 2)).toEqual(met.geometry.coordinates[1].slice(0, 2));
+	await card(page).getByRole('button', { name: `${NAMES.walkway}, new` }).click();
 	await button(page, 'Delete').click();
-	await expect(button(page, 'Send')).toHaveCount(0);
+	await expect(card(page)).not.toContainText(', new');
 });

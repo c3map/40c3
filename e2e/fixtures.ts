@@ -149,6 +149,31 @@ export async function tapAt(page: Page, { x, y }: { x: number; y: number }): Pro
 	else await page.mouse.click(x, y);
 }
 
+/** Drags something on the map with the mouse, or with a finger on phones. */
+export async function dragTo(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+	if (!await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(to.x, to.y, { steps: 5 });
+		await page.mouse.up();
+		return;
+	}
+	// Playwright only knows taps.
+	await page.evaluate(([from, to]) => {
+		const target = document.elementFromPoint(from.x, from.y)!;
+		const send = (type: string, { x, y }: { x: number; y: number }) => {
+			const touch = { identifier: 1, target, clientX: x, clientY: y, pageX: x, pageY: y };
+			const isEnd = type === 'touchend';
+			const event = new Event(type, { bubbles: true, cancelable: true });
+			for (const [name, list] of Object.entries({ touches: isEnd ? [] : [touch], targetTouches: isEnd ? [] : [touch], changedTouches: [touch] })) Object.defineProperty(event, name, { value: list });
+			target.dispatchEvent(event);
+		};
+		send('touchstart', from);
+		for (let i = 1; i <= 5; i++) send('touchmove', { x: from.x + ((to.x - from.x) * i) / 5, y: from.y + ((to.y - from.y) * i) / 5 });
+		send('touchend', to);
+	}, [from, to]);
+}
+
 export const hashOf = (page: Page) => new URL(page.url()).hash;
 export const card = (page: Page) => page.locator('#card');
 /** The name of the place, or for example the time and distance of a route. */

@@ -162,7 +162,7 @@ async function start(): Promise<void> {
 	}
 
 	const paths = createPathMode({
-		map, venue, files, setLevel, level: () => level, say,
+		map, venue, files, bar: $('tools'), setLevel, level: () => level, say, reveal,
 		render() {
 			clearSearch();
 			drawCard();
@@ -324,7 +324,10 @@ async function start(): Promise<void> {
 		map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
 	}
 	window.addEventListener('keydown', (event) => {
-		if (view.at === 'paths' && event.target === document.body) paths.key(event.key);
+		const target = event.target as HTMLElement;
+		// In a text field, letters are text. On a button, Enter presses it.
+		const isTaken = target.matches('input, textarea') || (event.key === 'Enter' && target.matches('button, a'));
+		if (view.at === 'paths' && !isTaken) paths.key(event);
 		if (event.key === 'Escape' && view.at === 'position') show(view.draft ? { at: 'draft', draft: view.draft } : { at: 'start' });
 	});
 

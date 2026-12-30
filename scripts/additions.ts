@@ -6,8 +6,8 @@ import { formatLines, parseLines, type Line } from './lines.ts';
 import { MAP, readCategories, readMap, type VenueMap } from './map.ts';
 
 type Check = (data: unknown) => Line;
-/** Only places have an id that says if they are the same. */
-const keyOf = (line: Line, file: string) => (file.startsWith('places/') ? line.id : JSON.stringify(line));
+/** There can be several corrections of the same object. */
+const keyOf = (line: Line, file: string) => (file === CORRECTIONS ? undefined : line.id) ?? JSON.stringify(line);
 
 /** Adds lines at the end of the text of a file, if they are valid and not there yet. */
 export function append(text: string, lines: string, file: string, check: Check): { text: string; added: Line[] } {
@@ -16,7 +16,7 @@ export function append(text: string, lines: string, file: string, check: Check):
 	const data = parseLines(lines, 'the new lines', (data) => {
 		const line = check(data);
 		const key = keyOf(line, file);
-		if (known.has(key)) throw new Error(`it is already there${file.startsWith('places/') ? ', with the same "id" or at the same position' : ''}.`);
+		if (known.has(key)) throw new Error(`it is already there${file === CORRECTIONS ? '' : ', with the same "id" or at the same position'}.`);
 		known.add(key);
 		added.push(line);
 		return data;

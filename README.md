@@ -101,9 +101,9 @@ npm run test:browser                       # the page as visitors use it
 ```
 
 `e2e/` opens the finished page in Chromium with a large window, and in the engine of Safari as an iPhone. It searches, opens
-places and links, asks for directions, sets pins, changes the colours, goes offline, adds places and changes paths in the editor, and checks
-that nothing overlaps on small screens. After a first run, `npx playwright test pins` only runs the tests in `e2e/pins.spec.ts`, and `--ui` shows
-what happens.
+places and links, asks for directions, sets pins, changes the colours, goes offline, adds places and changes paths in the
+editor, and checks that nothing overlaps on small screens. After a first run, `npx playwright test pins` only runs the tests
+in `e2e/pins.spec.ts`, and `--ui` shows what happens.
 
 These tests always get the same data: the map in this repository, a few invented places and talks (`e2e/venue.ts`), and an
 empty street map. A test fails if the page asks c3nav or any other server for something, or reports an error. They only use

@@ -28,3 +28,29 @@
 .tool { display: flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
 .tool:hover { background: var(--hover); }
 .tool[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+#card .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+#card .legend span { display: flex; align-items: center; gap: 4px; }
+.spot { flex: none; width: 14px; height: 14px; margin: 0 4px; border: 3px solid #f59e0b; border-radius: 50%; }
+.spot.apart { border-color: #e5261f; }
+
+/* Next to the panel, and on phones at the bottom, where the thumbs are. */
+#tools {
+	position: absolute; z-index: 2; top: var(--top); left: calc(var(--left) + 372px); display: flex; overflow: hidden;
+	background: var(--surface); border-radius: 10px; box-shadow: 0 1px 6px #0004;
+}
+#tools[hidden] { display: none; }
+#tools div { display: flex; }
+#tools div + div { border-left: 1px solid var(--line); }
+#tools button { width: 46px; height: 46px; border: 0; background: none; cursor: pointer; }
+#tools button:hover { background: var(--hover); }
+#tools button:disabled { opacity: 0.35; cursor: default; }
+#tools button[aria-pressed='true'] { background: var(--accent); color: var(--onAccent); }
+#tools button:focus-visible { outline-offset: -3px; }
+#tools svg { display: block; width: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 800px) {
+	#tools { top: auto; bottom: var(--bottom); left: 50%; transform: translateX(-50%); }
+	.with-tools #status { display: none; }
+	.with-tools #message { bottom: calc(60px + var(--bottom)); }
+}
