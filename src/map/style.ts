@@ -69,6 +69,7 @@ export function buildStyle(scheme: Scheme, basemap: Record<string, SourceSpecifi
 
 function venueLayers({ map: c, ui }: Scheme): LayerSpecification[] {
 	const kind = (name: string): ExpressionSpecification => ['==', ['get', 'kind'], name];
+	const isPoint: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
 	const byCategory = (otherwise: string, own: string) =>
 		(c.c3nav
 			? ['to-color', ['get', 'color'], own]
@@ -236,6 +237,11 @@ function venueLayers({ map: c, ui }: Scheme): LayerSpecification[] {
 			paint: { 'line-color': c.selected, 'line-width': 3 },
 		},
 		{
+			// A ring around the symbol of a place that has no shape.
+			id: 'selected-point', type: 'circle', source: 'selected', filter: isPoint,
+			paint: { 'circle-radius': 15, 'circle-color': c.selected, 'circle-opacity': 0.2, 'circle-stroke-color': c.selected, 'circle-stroke-width': 3 },
+		},
+		{
 			id: 'route-halo', type: 'line', source: 'route', filter: ['all', kind('path'), ['get', 'here']],
 			layout: { 'line-join': 'round', 'line-cap': 'round' },
 			paint: { 'line-color': c.halo, 'line-width': 10 },
@@ -294,5 +300,10 @@ function venueLayers({ map: c, ui }: Scheme): LayerSpecification[] {
 			}),
 		);
 	}
+	layers.push({
+		// The symbol in the ring is always large and in front of the others, also where the normal ones are still dots.
+		id: 'labels-selected', type: 'symbol', source: 'selected', filter: ['all', isPoint, ['has', 'icon']],
+		layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+	});
 	return layers;
 }

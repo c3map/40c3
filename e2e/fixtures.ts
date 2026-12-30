@@ -115,6 +115,29 @@ export async function pixelOf(page: Page, { at }: Pick<TestPlace, 'at'>): Promis
 	};
 }
 
+/** How much of a circle around a position on the screen has a colour like "#5b21d6", from 0 to 1. */
+export async function shareOfCircle(page: Page, { x, y }: { x: number; y: number }, radius: number, colour: string): Promise<number> {
+	const size = 2 * Math.ceil(radius + 2);
+	const [left, top] = [Math.round(x - size / 2), Math.round(y - size / 2)];
+	const picture = await page.screenshot({ clip: { x: left, y: top, width: size, height: size }, scale: 'css' });
+	return page.evaluate(async ({ source, size, middle, radius, colour }) => {
+		const image = new Image();
+		image.src = source;
+		await image.decode();
+		const context = Object.assign(document.createElement('canvas'), { width: size, height: size }).getContext('2d')!;
+		context.drawImage(image, 0, 0, size, size);
+		const wanted = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
+		const steps = 60;
+		let found = 0;
+		for (let i = 0; i < steps; i++) {
+			const angle = (i / steps) * 2 * Math.PI;
+			const [r, g, b] = context.getImageData(Math.floor(middle[0] + radius * Math.cos(angle)), Math.floor(middle[1] + radius * Math.sin(angle)), 1, 1).data;
+			if ([r, g, b].every((v, k) => Math.abs(v - wanted[k]) < 50)) found++;
+		}
+		return found / steps;
+	}, { source: `data:image/png;base64,${picture.toString('base64')}`, size, middle: [x - left, y - top], radius, colour });
+}
+
 /** Taps with a finger on phones, and clicks everywhere else. */
 export async function tapAt(page: Page, { x, y }: { x: number; y: number }): Promise<void> {
 	if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) await page.touchscreen.tap(x, y);

@@ -1,4 +1,5 @@
-import { button, card, expect, open, test, title } from './fixtures.ts';
+import { themes } from '../src/map/themes.ts';
+import { button, card, expect, open, pixelOf, shareOfCircle, test, title } from './fixtures.ts';
 import { BOOTH, CAFE, LOFT, NOW } from './venue.ts';
 
 test('the card shows the talks at this time', async ({ page }) => {
@@ -28,6 +29,19 @@ test('the card shows what people have written about a place', async ({ page }) =
 	await page.goto('about:blank');
 	await open(page, CAFE.id);
 	await expect(card(page).locator('p')).toHaveCount(1);
+});
+
+test('a ring shows where the selected place is, only on its floor', async ({ page }) => {
+	await open(page, LOFT.id);
+	const at = await pixelOf(page, LOFT);
+	const ring = () => shareOfCircle(page, at, 16.5, themes[0].light.map.selected);
+	await expect.poll(ring).toBeGreaterThan(0.8);
+	await button(page, 'Level 0').click();
+	await expect.poll(ring).toBeLessThan(0.1);
+	await button(page, 'Level 1').click();
+	await expect.poll(ring).toBeGreaterThan(0.8);
+	await button(page, 'Close').click();
+	await expect.poll(ring).toBeLessThan(0.1);
 });
 
 test('a link to the place can be shared', async ({ page, baseURL }) => {

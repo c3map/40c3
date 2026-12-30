@@ -223,7 +223,10 @@ async function start(): Promise<void> {
 	}
 
 	function drawSelection(): void {
-		setData('selected', selected ? onLevel(data.shapes).filter((f) => f.properties!.id === selected!.id) : []);
+		const isSelected = (f: GeoJSON.Feature) => f.properties!.id === selected?.id;
+		const shapes = selected ? data.shapes.filter(isSelected) : [];
+		// Without a shape, its symbol is highlighted.
+		setData('selected', onLevel(shapes.length || !selected ? shapes : data.labels.filter(isSelected)));
 	}
 
 	function drawRoute(): void {
