@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { OWN_IDS, type EditKind, type Point } from '../src/venue/format.ts';
 import type { Category, Group, LabelStyle, Level, MapInfo } from './c3nav.ts';
-import { applyEdits, checkAddition, checkCategory, checkCorrection, FOLDERS, isKnownId, type Folder, type Merged, type OwnCategory } from './edits.ts';
+import { applyEdits, checkAddition, checkCategory, checkCorrection, FARTHEST, FOLDERS, isKnownId, type Folder, type Merged, type OwnCategory } from './edits.ts';
 import { changePositions, parseLines, type Geometry, type Line } from './lines.ts';
 import { exactInverse, exactProjection } from './projection.ts';
 
@@ -19,9 +19,6 @@ export const ACCEPTED = 'routes/accepted.jsonl';
 const CATEGORIES = 'categories.jsonl';
 const CORRECTIONS = 'corrections.geojsonl';
 const SOURCES = 'sources.json';
-
-/** Metres from the middle of the venue. Farther away, something is wrong, for example latitude and longitude are swapped. */
-const FARTHEST = 1500;
 
 /** An object on c3nav's grid, in metres. */
 export interface Item<G extends Geometry = Geometry> {

@@ -77,7 +77,8 @@ self.addEventListener('fetch', (event) => {
 	if (request.method !== 'GET') return;
 	const url = new URL(request.url);
 
-	if (request.mode === 'navigate' && url.href.startsWith(APP)) {
+	// Not for the editor in /edit/, which needs a connection.
+	if (request.mode === 'navigate' && [APP, `${APP}index.html`].includes(url.origin + url.pathname)) {
 		event.respondWith(page(request));
 	} else if (url.href.startsWith(ASSETS)) {
 		event.respondWith(find(request).then((stored) => stored ?? fetch(request)));

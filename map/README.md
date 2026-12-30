@@ -1,7 +1,7 @@
 # The map data
 
 Everything on the map comes from these files. In all of them, **every line is one object**, so that changes are easy to read
-in git.
+in git. The [editor](https://40c3.c3map.de/edit/) shows the line of everything that you tap on the map.
 
 | You want to                                                                 | File                                     |
 | --------------------------------------------------------------------------- | ---------------------------------------- |
@@ -17,7 +17,10 @@ before that.
 
 ## Add a place
 
-Every file in `places/` is a category. Add a line with the floor and the position, longitude first:
+The easiest way is the [editor](https://40c3.c3map.de/edit/): choose a category, tap the position, and it writes the line and
+opens the right file on GitHub. New places stay in your browser until you send them.
+
+Every file in `places/` is a category. To do it by hand, add a line with the floor and the position, longitude first:
 
 ```json
 {"type":"Feature","properties":{"level":"0"},"geometry":{"type":"Point","coordinates":[9.97312,53.56103]}}
@@ -56,9 +59,9 @@ Add a line to `categories.jsonl`, and a file in `places/` that has its `id` as i
 
 ## Correct something
 
-`c3nav/` contains c3nav's data. It is renewed every hour, so **do not edit it**. Look for the object there, and add a line to
-`corrections.geojsonl` with its `id` and only the properties that are different. The `id` of a place is also at the end of its
-link, like `#951`. This changes a name, and the position stays as it is in c3nav:
+`c3nav/` contains c3nav's data. It is renewed every hour, so **do not edit it**. Tap the object in the
+[editor](https://40c3.c3map.de/edit/) to see its `id`, and add a line to `corrections.geojsonl` with this `id` and only the
+properties that are different. This changes a name, and the position stays as it is in c3nav:
 
 ```json
 {"type":"Feature","id":951,"properties":{"name":"Hall manager"},"geometry":null}

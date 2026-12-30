@@ -1,0 +1,29 @@
+/* Only what the normal page does not have, see ../style.css */
+#card h3 { margin: 14px 0 0; font-size: 14px; }
+#card .places { margin: 4px 0 0; padding: 0; list-style: none; }
+#card .places li { display: flex; align-items: center; gap: 8px; }
+#card .places svg { flex: none; }
+.choice {
+	display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 7px;
+	background: none; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+}
+.choice:hover, .choice:focus-visible { background: var(--hover); }
+.choice svg { flex: none; fill: var(--accent); }
+
+#card label { display: block; margin-top: 12px; font-size: 13px; font-weight: 600; }
+/* With less than 16 px, iPhones zoom in when one starts to type. */
+#card input, #card textarea {
+	display: block; width: 100%; margin-top: 3px; padding: 8px 10px; border: 1px solid var(--muted); border-radius: 8px;
+	background: none; color: inherit; font: 400 16px/1.35 var(--font, system-ui, sans-serif); resize: vertical;
+}
+#card textarea.lines { font: 12px/1.4 ui-monospace, monospace; white-space: pre; overflow: auto; }
+#card a.primary { color: var(--onAccent); text-decoration: none; }
+
+#card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 12px 0 0; font-size: 13px; }
+#card dt { color: var(--muted); }
+#card dd { margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+	/* The instructions for GitHub need the space more than the map. */
+	#panel:has(.lines) { max-height: calc(100dvh - var(--top) - var(--bottom) - 40px); }
+}

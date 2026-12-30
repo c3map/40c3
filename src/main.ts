@@ -4,22 +4,23 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { keepNear, minZoom, paddingFor, viewOf } from './map/camera.ts';
 import { closeCredits } from './map/credits.ts';
-import { belowFeatures, collection, iconId, labelFeatures, shapeFeatures } from './map/geo.ts';
-import icons from './map/icons.json';
-import { patternImage } from './map/patterns.ts';
+import { belowFeatures, collection, labelFeatures, shapeFeatures } from './map/geo.ts';
+import { drawIcons, drawImages, repaint } from './map/paint.ts';
 import { buildStyle, loadBasemapSources } from './map/style.ts';
 import { applyToPage, resolveMode, savedChoice, type Scheme } from './map/themes.ts';
 import { createRouter, stopAtLocation, stopAtPoint, stopFromKey, type Stop } from './routing/route.ts';
 import { floorButtons, routeFeatures, tripCard, type Trip } from './ui/directions.ts';
 import { element } from './ui/dom.ts';
 import { showInstallHint } from './ui/install.ts';
+import { drawLevels } from './ui/levels.ts';
 import { createPicker } from './ui/picker.ts';
 import { onLongPress, pinButton, pinCard, pinMarker, type Pin } from './ui/pin.ts';
+import { drawResults as drawResultList } from './ui/results.ts';
 import { createSearch, type Result } from './ui/search.ts';
 import { pinHash, placeHash, routeHash, shareButton } from './ui/share.ts';
 import { talkSection } from './ui/talks.ts';
 import { keepUpdated, lastUpdate, loadVenue } from './venue/data.ts';
-import { CATEGORIES, decodePath, project, unproject, type Category, type Location, type Point, type Venue } from './venue/format.ts';
+import { decodePath, project, unproject, type Location, type Point, type Venue } from './venue/format.ts';
 import { prepareOffline } from './venue/offline.ts';
 import { mainLevel, surroundings } from './venue/places.ts';
 
@@ -66,39 +67,6 @@ function prepare(venue: Venue) {
 		search: createSearch(venue.locations, venue.levels),
 		route: createRouter(venue),
 	};
-}
-
-/** Draws the pattern of every category. Most schemes have none, then the images are empty. */
-function drawPatterns(map: MapLibre, { map: { patterns } }: Scheme): void {
-	for (const category of CATEGORIES) {
-		const image = patternImage(patterns?.[category]);
-		const id = `pattern/${category}`;
-		if (map.hasImage(id)) map.updateImage(id, image);
-		else map.addImage(id, image, { pixelRatio: 2 });
-	}
-}
-
-async function drawIcons(map: MapLibre, venue: Venue, { map: colors }: Scheme): Promise<void> {
-	const ratio = 2;
-	const size = 22;
-	const needed = new Map<string, { path: string; category?: Category }>();
-	for (const { icon, category } of venue.locations) {
-		// A symbol that is missing here becomes a dot.
-		if (icon) needed.set(iconId(icon, category), { path: (icons as Record<string, string>)[icon] ?? '', category });
-	}
-	await Promise.all(
-		[...needed].map(async ([id, { path, category }]) => {
-			const fill = category ? colors.categories[category].icon : colors.icon;
-			const circle = `<circle cx="11" cy="11" r="${path ? 10 : 4}" fill="${fill}" stroke="${colors.halo}" stroke-width="1.5"/>`;
-			const symbol = path && `<svg x="4" y="4" width="14" height="14" viewBox="0 -960 960 960"><path fill="${colors.iconInk}" d="${path}"/></svg>`;
-			const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size * ratio}" height="${size * ratio}" viewBox="0 0 ${size} ${size}">${circle}${symbol}</svg>`;
-			const image = new Image();
-			image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-			await image.decode();
-			if (map.hasImage(id)) map.updateImage(id, image);
-			else map.addImage(id, image, { pixelRatio: ratio });
-		}),
-	);
 }
 
 /** What a reload of the page brings back. The browser keeps it in its history, so it is not part of a link. */
@@ -187,8 +155,7 @@ async function start(): Promise<void> {
 
 	// Not "load", which waits for all tiles and never comes while the tile server cannot be reached.
 	await map.once('style.load');
-	drawPatterns(map, scheme);
-	await drawIcons(map, data.venue, scheme);
+	await drawImages(map, data.venue.locations, scheme);
 
 	const onLevel = (features: GeoJSON.Feature[]) => features.filter((f) => f.properties!.level === level);
 	const setData = (source: string, features: GeoJSON.Feature[]) =>
@@ -197,19 +164,7 @@ async function start(): Promise<void> {
 	function drawLevel(): void {
 		setData('shapes', [...onLevel(data.shapes), ...data.below(level)]);
 		setData('labels', onLevel(data.labels));
-		$('levels').replaceChildren(
-			...data.floors.map((floor) => {
-				const button = element('button', floor.label, { type: 'button', title: floor.title });
-				button.setAttribute('aria-label', floor.title);
-				button.setAttribute('aria-pressed', String(floor.id === level));
-				button.dataset.level = String(floor.id);
-				button.onclick = () => {
-					setLevel(floor.id);
-					$('levels').querySelector<HTMLElement>(`[data-level="${floor.id}"]`)?.focus();
-				};
-				return button;
-			}),
-		);
+		drawLevels($('levels'), data.floors, level, setLevel);
 		drawSelection();
 		drawRoute();
 		drawPin();
@@ -368,20 +323,11 @@ async function start(): Promise<void> {
 	}
 
 	function drawResults(): void {
-		const found = find();
-		results.replaceChildren(
-			...found.map(({ location: l, distance }) => {
-				const button = element('button', l.en, { type: 'button' });
-				const floor = data.floors.find((f) => f.id === mainLevel(data.venue, l.level));
-				const away = pin?.own && distance !== undefined ? `${Math.max(5, Math.round(distance / 5) * 5)} m away · ` : '';
-				button.append(element('small', `${away}${l.subtitle ?? floor?.title}`));
-				button.onclick = () => choose(l);
-				const item = element('li');
-				item.append(button);
-				return item;
-			}),
-		);
-		if (query.value.trim() && !found.length) results.append(element('li', 'Nothing found.', { className: 'empty' }));
+		drawResultList(results, find(), ({ location: l, distance }) => {
+			const floor = data.floors.find((f) => f.id === mainLevel(data.venue, l.level));
+			const away = pin?.own && distance !== undefined ? `${Math.max(5, Math.round(distance / 5) * 5)} m away · ` : '';
+			return `${away}${l.subtitle ?? floor?.title}`;
+		}, choose);
 		results.hidden = !query.value.trim();
 		clear.hidden = !query.value;
 		card.hidden = !results.hidden || (!selected && !trip && !pinOpen);
@@ -423,14 +369,7 @@ async function start(): Promise<void> {
 	async function setScheme(next: Scheme): Promise<void> {
 		if (next === scheme) return;
 		scheme = next;
-		// Only colours differ between schemes, so the running map can be repainted without loading anything.
-		for (const layer of buildStyle(next, basemap).layers) {
-			for (const [property, value] of Object.entries(layer.paint ?? {})) {
-				map.setPaintProperty(layer.id, property as Parameters<MapLibre['setPaintProperty']>[1], value, { validate: false });
-			}
-		}
-		drawPatterns(map, next);
-		await drawIcons(map, data.venue, next);
+		await repaint(map, data.venue.locations, next, basemap);
 	}
 	createPicker($('colours'), (theme, mode) => {
 		applyToPage(theme, mode);
@@ -513,7 +452,7 @@ async function start(): Promise<void> {
 		data = prepare(venue);
 		if (!data.floors.some((f) => f.id === level)) level = venue.initialLevel;
 		selected = selected && data.byId.get(selected.id);
-		await drawIcons(map, venue, scheme);
+		await drawIcons(map, venue.locations, scheme);
 		if (trip) {
 			// Points on the map stay valid, places could be gone.
 			const renew = (stop: Stop) => (stop.location ? stopFromKey(venue, stop.key) : stop);

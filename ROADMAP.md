@@ -1,9 +1,12 @@
 # Later versions
 
-## Viewer and editor
+## More for the editor
 
-A page of its own for looking at the data in `map/` and changing it: points, areas and the paths for the directions. It
-stays separate, so that the map does not get larger for visitors.
+The [editor](https://40c3.c3map.de/edit/) shows the data in `map/` and adds places. Next, in this order:
+
+1. **Corrections:** rename, move or hide what comes from c3nav.
+2. **Shapes:** areas, walls and doors. The drawing mode of `npm run compare` moves there.
+3. **Paths** for the directions, with a warning if one is not connected.
 
 ## An easy way for contributions
 
@@ -28,7 +31,7 @@ walls, emptying `map/walls/traced.geojsonl` is enough to remove everything. With
 `C3NAV_API_KEY`, `npm run data` would use the real outlines of the rooms instead. Such data stays in `data/c3nav/`, which is
 not part of the repository.
 
-What someone has seen on site can be drawn with `npm run compare`.
+What someone has seen on site can be drawn with `npm run compare`, until the editor can do it.
 
 When zoomed out, the outlines of the halls also cross the entrance hall, where there is no wall. The c3nav theme does not
 have this problem, because it does not need these outlines.

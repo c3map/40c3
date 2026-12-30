@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>Edit the 40C3 Map</title>
+	<meta name="description" content="Look at the data of the unofficial 40C3 map, and add places that are missing.">
+	<meta name="robots" content="noindex">
+	<meta name="theme-color" content="#f0f0f2">
+	<link rel="icon" type="image/svg+xml" href="/icon.svg">
+	<link rel="apple-touch-icon" href="/icon-180.png">
+	<script type="module" src="/src/edit/main.ts"></script>
+</head>
+<body>
+	<div id="map"></div>
+	<aside id="panel">
+		<form id="search" role="search">
+			<input id="query" type="search" placeholder="Search rooms, assemblies, toilets…" aria-label="Search the venue" autocomplete="off" spellcheck="false">
+			<button id="clear" type="button" aria-label="Clear search" title="Clear search" hidden><span>×</span></button>
+		</form>
+		<ul id="results" hidden></ul>
+		<section id="card" hidden></section>
+	</aside>
+	<nav id="levels" aria-label="Level"></nav>
+	<div id="colours">
+		<button id="colours-button" type="button" aria-label="Colours" title="Colours" aria-expanded="false" aria-controls="colours-menu"></button>
+		<div id="colours-menu" role="group" aria-label="Colours" hidden></div>
+	</div>
+	<p id="status"><a href="../">Back to the map</a></p>
+	<p id="message" role="status">Loading the map…</p>
+</body>
+</html>

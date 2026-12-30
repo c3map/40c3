@@ -4,7 +4,7 @@
  */
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import { project, type Point } from '../src/venue/format.ts';
-import { NOW, projection, STATUS, VENUE, type TestPlace } from './venue.ts';
+import { MAP_FILES, NOW, projection, STATUS, VENUE, type TestPlace } from './venue.ts';
 
 const TILE_SERVER = 'https://tiles.versatiles.org/';
 const ORIGIN = /^(http:\/\/localhost:4185\/|data:|blob:)/;
@@ -33,6 +33,7 @@ async function prepare(context: BrowserContext, problems: Problems): Promise<voi
 		return route.fulfill({ headers, contentType: 'application/x-protobuf', body: '' });
 	});
 	await context.route('**/venue.json', (route) => route.fulfill({ contentType: 'application/json', body: VENUE }));
+	await context.route('**/edit/map.json', (route) => route.fulfill({ json: MAP_FILES }));
 	await context.route('**/status.json', (route) => route.fulfill({ json: STATUS }));
 	// Safari's engine would only report the name of the class of an error.
 	await context.addInitScript(() => {
@@ -82,7 +83,11 @@ interface View {
 	zoom: number;
 	bearing: number;
 }
-const viewOf = (page: Page): Promise<View> => page.evaluate(() => history.state.view);
+/** The map keeps it in the history, and the editor in the address. */
+const viewOf = (page: Page): Promise<View> => page.evaluate(() => {
+	const [zoom, lat, lng, bearing = 0] = (/#view=([^&]+)/.exec(location.hash)?.[1] ?? '').split('/').map(Number);
+	return history.state?.view ?? { center: [lng, lat], zoom, bearing };
+});
 
 /** Waits until the map no longer moves. */
 export async function settled(page: Page): Promise<View> {

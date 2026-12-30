@@ -3,7 +3,7 @@
  * c3nav can rename or remove every other place at any time.
  */
 import { readFileSync } from 'node:fs';
-import { decodePath, type Location, type Point, type Status, type Talk, type Venue } from '../src/venue/format.ts';
+import { decodePath, project, type Location, type Point, type Status, type Talk, type Venue } from '../src/venue/format.ts';
 import { inside } from '../src/venue/geometry.ts';
 
 const FILE = new URL('../public/venue.json', import.meta.url);
@@ -70,6 +70,26 @@ export const floorOf = (place: TestPlace) => venue.levels.find((l) => l.id === p
 export const { projection } = venue;
 export const VENUE = JSON.stringify(venue);
 export const STATUS: Status = { version: 'test', checkedAt: new Date(NOW - 10 * 60_000).toISOString() };
+
+/** The lines that the editor shows. Row 2 of the places is the café, and it has been corrected. */
+export const CORRECTED = 'Corrected Café';
+export const OWN_CATEGORY = 'Test box';
+const line = (id: number, properties: object, place?: TestPlace) => JSON.stringify({
+	type: 'Feature', id, properties, geometry: place ? { type: 'Point', coordinates: project(projection, ...place.at) } : null,
+});
+const label = (place: TestPlace) => floorOf(place).label;
+export const MAP_FILES = {
+	'categories.jsonl': JSON.stringify({ id: 'test-boxes', name: OWN_CATEGORY, icon: 'group', color: 'project', size: 'large' }),
+	'corrections.geojsonl': line(CAFE.id, { name: CORRECTED }),
+	'places/test-boxes.geojsonl': '',
+	'c3nav/groups.jsonl': JSON.stringify({ id: 7, name: 'Test group' }),
+	'c3nav/places.geojsonl': [
+		line(BOOTH.id, { name: BOOTH.name, level: label(BOOTH) }, BOOTH),
+		line(CAFE.id, { name: CAFE.name, level: label(CAFE), groups: [7] }, CAFE),
+		line(LOFT.id, { name: LOFT.name, level: label(LOFT) }, LOFT),
+	].join('\n'),
+};
+
 /** What the server has after a later update: the booth has another name. */
 export const RENAMED = 'Renamed booth';
 export const LATER = JSON.stringify({ ...venue, version: 'later', locations: venue.locations.map((l) => (l.id === BOOTH.id ? { ...l, en: RENAMED } : l)) });

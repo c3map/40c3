@@ -10,6 +10,9 @@ const position: Check = (v) => Array.isArray(v) && v.length === 2 && v.every(num
 const nameOrId: Check = (v) => text(v) || number(v);
 const listOf = (check: Check): Check => (v) => Array.isArray(v) && v.every(check);
 
+/** Metres from the middle of the venue. Farther away, something is wrong, for example latitude and longitude are swapped. */
+export const FARTHEST = 1500;
+
 /** Allowed everywhere. */
 const COMMON: Record<string, [Check, string]> = {
 	kind: [text, 'a text'],
@@ -161,6 +164,12 @@ export function checkCategory(data: any): OwnCategory {
 	}
 	return data;
 }
+
+/** What a place looks like on the map, and how the search finds it. */
+export const looksOf = ({ id, name, name_de, icon, color, size, keywords }: OwnCategory) => ({
+	icon, category: color, tier: SIZES[size],
+	kind: [name, name_de, id.replaceAll('-', ' '), keywords].filter(Boolean).join(', '),
+});
 
 /**
  * The id of a place that has none: always the same for the same category and position, so that links to it work. They are

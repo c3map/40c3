@@ -10,7 +10,7 @@ import { encodePath, LIGHT, type Category, type Location, type Paths, type Point
 import { inside } from '../src/venue/geometry.ts';
 import { readBuildings, type Building } from './buildings.ts';
 import type { Group, Level } from './c3nav.ts';
-import { SIZES } from './edits.ts';
+import { looksOf } from './edits.ts';
 import { readMap, type Item, type Place } from './map.ts';
 import { networkOf } from './network.ts';
 import { middleOf, polygonsOfShape, roomAt, roomBelow } from './openings.ts';
@@ -25,6 +25,7 @@ const groups = new Map(map.groups.map((g) => [g.id, g]));
 const categories = new Map(map.categories.map((c) => [c.id, c]));
 const ownCategories = new Map(map.ownCategories.map((c) => [c.id, c]));
 const ownCategoryOf = (place?: Place) => ownCategories.get(place?.category ?? '');
+const looksOfPlace = (place?: Place) => (ownCategoryOf(place) ? looksOf(ownCategoryOf(place)!) : undefined);
 const roomsById = new Map(map.rooms.map((r) => [r.id, r]));
 /** The floor that a level between two floors belongs to. */
 const floorOf = (level: number) => levels.find((l) => l.id === level)?.on_top_of ?? level;
@@ -95,8 +96,8 @@ const toCm = (x: number, y: number): Point => [Math.round(x * 100), Math.round(y
 function location(item: Place | Level, type: Location['type']): Location {
 	const { id, name, name_de, slug, icon, keywords, searchable } = item;
 	const place = 'groups' in item ? item : undefined;
-	const ours = ownCategoryOf(place);
-	const category = ours?.color ?? (place && categoryOf(place));
+	const ours = looksOfPlace(place);
+	const category = ours?.category ?? (place && categoryOf(place));
 	const itsGroups = groupsOf(place ?? {});
 	const [x, y] = place?.geometry.type === 'Point' ? place.geometry.coordinates
 		: place?.label_at ?? (place?.isDrawn ? middleOf(polygonsOfShape(place.geometry)) : []);
@@ -114,11 +115,11 @@ function location(item: Place | Level, type: Location['type']): Location {
 		category,
 		color: place && colorOf(place),
 		label: place?.label,
-		tier: ours ? SIZES[ours.size] : tierOf(place?.label_style ?? itsGroups.find((g) => g.label_style)?.label_style, category),
+		tier: ours?.tier ?? tierOf(place?.label_style ?? itsGroups.find((g) => g.label_style)?.label_style, category),
 		point: x === undefined ? undefined : toCm(x, y),
 		room: place?.room,
 		search: keywords,
-		kind: ours && [ours.name, ours.name_de, ours.id.replaceAll('-', ' '), ours.keywords].filter(Boolean).join(', '),
+		kind: ours?.kind,
 		description: place?.description,
 		hidden: searchable === false ? true : undefined,
 		outside: place?.outside,

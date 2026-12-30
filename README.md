@@ -26,6 +26,11 @@ adds what people [correct and draw](map/README.md), packs everything into one sm
 c3nav is still the better choice for routes without stairs, for changes of the last hour, and for
 finding your own position. This map would not exist without its data.
 
+## Something is missing or wrong?
+
+Everybody can add places like sticker boxes or art projects with the [editor](https://40c3.c3map.de/edit/), and correct the
+map: [how it works](map/README.md).
+
 ## Run it
 
 ```sh
@@ -33,6 +38,8 @@ npm install
 npm run data   # download the newest map and talks, and pack them
 npm run dev
 ```
+
+The editor is at `/edit/`. On your computer, it saves new places directly in the files of `map/`.
 
 Offline use needs the production version: `npm run build && npx vite preview`.
 
@@ -73,14 +80,16 @@ Offline use needs the production version: `npm run build && npx vite preview`.
 | `src/map/`       | How the map looks: style, themes, patterns, shapes and labels as GeoJSON, camera                   |
 | `src/routing/`   | Routes: the network of paths, and the way across open floors                                       |
 | `src/venue/`     | The data: its format, geometry, loading and updating, offline use                                  |
+| `src/edit/`      | The editor, a page of its own in `edit/`, so that the map stays small                              |
 | `map/`           | The data of the map, which everybody can correct and extend: [how it works](map/README.md)         |
 | `scripts/`       | Everything that runs before publishing: download, tracing, checks, packing                         |
 | `tools/compare/` | The internal page for comparing with c3nav and drawing                                             |
+| `tools/editor/`  | Gives the editor the files of `map/`, and saves new places while developing                        |
 | `test/`          | Tests of the code and the data, run with `npm test`                                                |
 | `e2e/`           | Tests of the page in real browsers, see [below](#tests)                                            |
 
 The folders depend on each other in one direction only: `ui` can use `map`, `routing` and `venue`, but not the other way
-round.
+round. `edit` can use all of them, and the rules in `scripts/edits.ts`, so it explains mistakes like the checks on GitHub do.
 
 ### Tests
 
@@ -92,8 +101,8 @@ npm run test:browser                       # the page as visitors use it
 ```
 
 `e2e/` opens the finished page in Chromium with a large window, and in the engine of Safari as an iPhone. It searches, opens
-places and links, asks for directions, sets pins, changes the colours, goes offline and checks that nothing overlaps on
-small screens. After a first run, `npx playwright test pins` only runs the tests in `e2e/pins.spec.ts`, and `--ui` shows
+places and links, asks for directions, sets pins, changes the colours, goes offline, adds places in the editor and checks
+that nothing overlaps on small screens. After a first run, `npx playwright test pins` only runs the tests in `e2e/pins.spec.ts`, and `--ui` shows
 what happens.
 
 These tests always get the same data: the map in this repository, a few invented places and talks (`e2e/venue.ts`), and an
