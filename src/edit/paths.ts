@@ -69,7 +69,7 @@ const isCollected = (id: unknown) => /^\d+-\d+$/.test(String(id));
 export const draftId = (index: number) => `new ${index + 1}`;
 export const draftOf = (id: string) => (id.startsWith('new ') ? Number(id.slice(4)) - 1 : undefined);
 
-/** About half a metre, in which the ends of lines are joined, see networkOf(). */
+/** About half a metre, in which the points of lines are joined, see networkOf(). */
 const near = ([x, y]: Point, [u, v]: Point) => Math.hypot((x - u) * 66_000, (y - v) * 111_000) < 0.5;
 const round = (at: Point): Point => [Math.round(at[0] * 1e7) / 1e7, Math.round(at[1] * 1e7) / 1e7];
 

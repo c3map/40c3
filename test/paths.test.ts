@@ -93,6 +93,13 @@ test('drawn paths join the others, and move with them', () => {
 	assert.deepEqual(changeDraft(edits, 0), NO_EDITS);
 });
 
+test('drawn paths also join the others in the middle', () => {
+	const drawn: DrawnPath[] = [{ kind: 'walk', level: paths.labelOf(from.floor), points: [beside(from.at, -2), from.at, beside(from.at, 2)] }];
+	const { points, links } = paths.analyse({ ...NO_EDITS, drawn }).paths;
+	assert.equal(points.length, before.points.length + 2);
+	assert.equal(links.length, before.links.length + 2);
+});
+
 test('escalators can be turned around', () => {
 	const escalators = all.filter((o) => o.kind === 'escalator');
 	assert.ok(escalators.length);

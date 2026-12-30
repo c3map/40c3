@@ -75,7 +75,7 @@ export function linesOf({ nodes, edges }: Network<number>, toLngLat: (x: number,
 	});
 }
 
-/** Metres in which the end of a line that somebody has drawn joins another line. */
+/** Metres in which a point of a line that somebody has drawn joins another line. */
 const REACH = 0.5;
 
 export interface Surroundings {
@@ -97,7 +97,7 @@ export function surroundingsOf(venue: Venue, levels: { id: number; altitude: num
 	};
 }
 
-/** Joins lines where their ends meet. `origins` are the ids of the lines that the edges come from. */
+/** Joins lines where their points meet. `origins` are the ids of the lines that the edges come from. */
 export function networkOf(lines: PathLine[], { roomAt, floorOf, altitudeOf, problem }: Surroundings): Network & { origins: (number | string)[] } {
 	const nodes = new Map<number | string, Network['nodes'][number]>();
 	const floors = new Map<number | string, number>();
@@ -127,10 +127,9 @@ export function networkOf(lines: PathLine[], { roomAt, floorOf, altitudeOf, prob
 		const levels = levelsOf(line);
 		const { coordinates } = line.geometry;
 		const ids = coordinates.map(([x, y, z], i) => {
-			const isEnd = i === 0 || i === coordinates.length - 1;
 			const near = [...nodes.values()]
 				.map(([id, , u, v]) => ({ id, distance: Math.hypot(u - x, v - y) }))
-				.filter(({ id, distance }) => isEnd && distance <= REACH && floors.get(id) === floorOf(levels[i]) && !String(id).startsWith(`${name}/`))
+				.filter(({ id, distance }) => distance <= REACH && floors.get(id) === floorOf(levels[i]) && !String(id).startsWith(`${name}/`))
 				.sort((a, b) => a.distance - b.distance)[0];
 			if (near) return near.id;
 			const room = (i === 0 ? line.rooms?.[0] : i === coordinates.length - 1 ? line.rooms?.at(-1) : undefined) ?? roomAt([x, y], levels[i]);
