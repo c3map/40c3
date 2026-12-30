@@ -1,5 +1,5 @@
 /** The rules for everything that people add or correct in map/, see map/README.md. This file also runs in the browser. */
-import { OWN_IDS, type EditKind } from '../src/venue/format.ts';
+import { CATEGORIES, OWN_IDS, type Category, type EditKind, type Tier } from '../src/venue/format.ts';
 import type { Geometry, Line } from './lines.ts';
 
 type Check = (value: any) => boolean;
@@ -20,7 +20,7 @@ const COMMON: Record<string, [Check, string]> = {
 const ROOM: Record<string, [Check, string]> = { room: [number, 'the id of a room'] };
 const PLACE: Record<string, [Check, string]> = {
 	...ROOM,
-	...Object.fromEntries(['name', 'name_de', 'subtitle', 'label', 'icon', 'keywords'].map((name) => [name, [text, 'a text']])),
+	...Object.fromEntries(['name', 'name_de', 'description', 'subtitle', 'label', 'icon', 'keywords'].map((name) => [name, [text, 'a text']])),
 	groups: [listOf(nameOrId), 'a list like ["Assembly"], see map/c3nav/groups.jsonl'],
 	label_style: [nameOrId, 'a name or an id, see map/c3nav/label-styles.jsonl'],
 	searchable: [yes, 'true or false'],
@@ -74,16 +74,22 @@ function checkGeometry(geometry: any, types: Geometry['type'][], kind: string): 
 	return { type, coordinates };
 }
 
-/** Returns an addition or a correction in a uniform format, or throws an error that says what is wrong with it. */
-export function checkEdit(folder: Folder, data: any): Line {
+type Id = Line['id'];
+/** Some programs move the id into the properties, or make a text of it. */
+function idOf(data: any): Id {
 	if (data?.type === 'FeatureCollection') throw new Error('this is one large GeoJSON object. Save it as "GeoJSON, newline delimited" (GeoJSONSeq).');
 	if (data?.type !== 'Feature') throw new Error('this is not a GeoJSON feature.');
-	const { kinds, properties: known } = FOLDERS[folder] as { kinds: Record<string, Geometry['type'][]>; properties: Record<string, [Check, string]> };
-	const { id: other, ...given } = data.properties ?? {};
-	// Some programs move the id into the properties, or make a text of it.
-	let id = data.id ?? other ?? undefined;
-	if (/^\d+$/.test(id)) id = Number(id);
+	const id = data.id ?? data.properties?.id ?? undefined;
+	return /^\d+$/.test(id) ? Number(id) : id;
+}
+/** Whether an object is from c3nav or from a script, and not one that somebody has added. */
+export const isKnownId = (id: Id) => (typeof id === 'number' ? id < OWN_IDS : id !== undefined);
 
+/** Returns an addition or a correction in a uniform format, or throws an error that says what is wrong with it. */
+export function checkEdit(folder: Folder, data: any): Line {
+	const id = idOf(data);
+	const { kinds, properties: known } = FOLDERS[folder] as { kinds: Record<string, Geometry['type'][]>; properties: Record<string, [Check, string]> };
+	const { id: _, ...given } = data.properties ?? {};
 	const properties: Line['properties'] = {};
 	for (let [name, value] of Object.entries<any>(given)) {
 		// Programs that save objects as a table write this if a cell is empty.
@@ -98,7 +104,7 @@ export function checkEdit(folder: Folder, data: any): Line {
 	if (properties.name === '') throw new Error('"name" is empty. To remove the object, use "hidden": true.');
 	if (kind !== undefined && !Object.hasOwn(kinds, kind)) throw new Error(`"kind" has to be one of ${Object.keys(kinds).join(', ')}.`);
 
-	const isCorrection = typeof id === 'number' ? id < OWN_IDS : id !== undefined;
+	const isCorrection = isKnownId(id);
 	if (!data.geometry) {
 		if (!isCorrection) throw new Error('it has no geometry. Only corrections, which have the id of an existing object, can go without.');
 		return { type: 'Feature', id, properties, geometry: null };
@@ -109,12 +115,89 @@ export function checkEdit(folder: Folder, data: any): Line {
 	const geometry = checkGeometry(data.geometry, types, kind ?? Object.keys(kinds)[0]);
 	if (!isCorrection) {
 		if (!properties.level && !properties.room && !properties.rooms) throw new Error('"level" is missing, for example "0".');
-		if ((folder === 'places' || folder === 'areas') && kind !== 'opening') {
+		if (folder === 'areas' && kind !== 'opening') {
 			if (id === undefined) throw new Error(`it needs an "id" from ${OWN_IDS} on that nothing else has, because links to it use that.`);
 			if (!properties.name) throw new Error('"name" is missing.');
 		}
 	}
 	return { type: 'Feature', ...(id !== undefined && { id }), properties, geometry };
+}
+
+/** How early the symbols of a category appear when zooming in. */
+export const SIZES = { large: 'major', medium: 'small', small: 'minor' } as const satisfies Record<string, Tier>;
+
+/** A line of map/categories.jsonl. */
+export interface OwnCategory {
+	/** Also the name of its file in map/places/. */
+	id: string;
+	name: string;
+	name_de?: string;
+	/** Name of a Material Symbol. */
+	icon: string;
+	color: Category;
+	size: keyof typeof SIZES;
+	/** More words for the search. */
+	keywords?: string;
+}
+const isOneOf = (list: readonly string[]): [Check, string] => [(v) => list.includes(v), `one of ${list.join(', ')}`];
+const CATEGORY: Record<keyof OwnCategory, [Check, string]> = {
+	id: [(v) => text(v) && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v), 'made of small letters, digits and "-", like "sticker-boxes"'],
+	name: [(v) => text(v) && v !== '', 'a text'],
+	name_de: [text, 'a text'],
+	icon: [(v) => text(v) && /^[a-z0-9_]+$/.test(v), 'the name of a symbol, like "new_label"'],
+	color: isOneOf(CATEGORIES),
+	size: isOneOf(Object.keys(SIZES)),
+	keywords: [text, 'a text'],
+};
+export const CATEGORY_PROPERTIES = Object.keys(CATEGORY);
+
+export function checkCategory(data: any): OwnCategory {
+	for (const name of Object.keys(data)) {
+		if (!Object.hasOwn(CATEGORY, name)) throw new Error(`"${name}" is unknown. Possible are ${CATEGORY_PROPERTIES.join(', ')}.`);
+	}
+	for (const [name, [isRight, expected]] of Object.entries(CATEGORY)) {
+		if (data[name] === undefined && (name === 'name_de' || name === 'keywords')) continue;
+		if (!isRight(data[name])) throw new Error(`"${name}" has to be ${expected}.`);
+	}
+	return data;
+}
+
+/**
+ * The id of a place that has none: always the same for the same category and position, so that links to it work. They are
+ * far above the ids that people choose, and MapLibre can still use them.
+ */
+function idFor(...parts: unknown[]): number {
+	let hash = 0x811c9dc5;
+	for (const c of JSON.stringify(parts)) hash = Math.imul(hash ^ c.codePointAt(0)!, 0x01000193);
+	// Otherwise, similar positions get similar numbers.
+	hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+	hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+	return 2 ** 30 + ((hash ^ (hash >>> 16)) >>> 2);
+}
+
+/** An object that c3nav does not have. A place gets from its category what it does not say itself. */
+export function checkAddition(folder: Folder, data: any, category?: OwnCategory): Line {
+	const line = checkEdit(folder, data);
+	if (isKnownId(line.id)) throw new Error(`"id" has to be a number from ${OWN_IDS} on. Corrections of c3nav's objects belong into map/corrections.geojsonl.`);
+	if (!category) return line;
+	const { id, properties, geometry } = line;
+	for (const name of ['groups', 'label_style']) {
+		if (properties[name] !== undefined) throw new Error(`"${name}" is only for the objects of c3nav. This place gets everything from its category.`);
+	}
+	return {
+		...line, id: id ?? idFor(category.id, properties.level ?? properties.room, geometry!.coordinates.slice(0, 2)),
+		properties: { ...(!properties.name && { name: category.name, ...(category.name_de && { name_de: category.name_de }) }), ...properties, category: category.id },
+	};
+}
+
+/** `folderOf` knows the objects of c3nav and of the scripts. The others no longer exist, so what is said about them only has to be possible. */
+export function checkCorrection(data: any, folderOf: (id: Id) => Folder | undefined): { folder: Folder; line: Line } {
+	const id = idOf(data);
+	if (id === undefined) throw new Error('"id" is missing. It says which object of c3nav is wrong. New objects belong into the folders, see map/README.md.');
+	if (!isKnownId(id)) throw new Error(`${id} is not from c3nav. Change its own line instead.`);
+	const possible = typeof id === 'number' ? (data.geometry?.type === 'Point' ? 'places' : 'areas') : /^opening-/.test(id) ? 'areas' : /^\d+-\d+$/.test(id) ? 'routes' : 'furniture';
+	const folder = folderOf(id) ?? possible;
+	return { folder, line: checkEdit(folder, data) };
 }
 
 /** An object of the map after our corrections. */
@@ -136,8 +219,7 @@ export function applyEdits(base: Line[], edits: Line[], problem: (text: string) 
 	const own = new Set<unknown>();
 	edits.forEach((edit, i) => {
 		const { id, properties: { hidden, ...properties } } = edit;
-		const isNew = id === undefined || (typeof id === 'number' && id >= OWN_IDS);
-		if (isNew) {
+		if (!isKnownId(id)) {
 			if (id !== undefined && own.has(id)) throw new Error(`Two objects have the id ${id}.`);
 			own.add(id);
 			if (!hidden) result.set(id ?? `edit ${i}`, { ...edit, properties, isDrawn: true, geometry: edit.geometry! });
@@ -177,7 +259,7 @@ export function applyEdits(base: Line[], edits: Line[], problem: (text: string) 
 export function outdatedEdits(edits: Line[], before: Line[], after: Line[]): { id: number | string; name?: string; changes: string[] }[] {
 	const [old, now] = [before, after].map((lines) => new Map(lines.map((line) => [line.id, line])));
 	return edits.flatMap(({ id, properties: { hidden, note, ...properties }, geometry }) => {
-		if (id === undefined || (typeof id === 'number' && id >= OWN_IDS)) return [];
+		if (id === undefined || !isKnownId(id)) return [];
 		const [was, is] = [old.get(id), now.get(id)];
 		const name = (is ?? was)?.properties.name;
 		if (!is) return [{ id, name, changes: ['removed'] }];

@@ -1,4 +1,4 @@
-/** The drawing mode of the comparison page. It saves our own shapes in map/walls/edits.geojsonl. */
+/** The drawing mode of the comparison page. It saves our own shapes in map/walls/drawn.geojsonl. */
 import type { Feature } from 'geojson';
 import type { GeoJSONSource, Map as MapLibre, MapMouseEvent } from 'maplibre-gl';
 import { checkWall, type Edit } from '../../scripts/edits.ts';
@@ -8,7 +8,7 @@ import { project, unproject, type EditKind, type Point, type Projection } from '
 import { collection } from '../../src/map/geo.ts';
 import { lastDirection, snap, square } from './snap.ts';
 
-const FILE = '/map/walls/edits.geojsonl';
+const FILE = '/map/walls/drawn.geojsonl';
 const COLOR = '#e0007f';
 /** Pixels in which a corner snaps to our other shapes, or to an earlier corner to finish the drawing. */
 const REACH = 9;

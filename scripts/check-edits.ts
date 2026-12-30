@@ -5,23 +5,19 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { outdatedEdits, type Folder } from './edits.ts';
+import { outdatedEdits } from './edits.ts';
 import { parseLines, type Line } from './lines.ts';
-import { C3NAV, readEdits } from './map.ts';
+import { C3NAV, C3NAV_FILES, readCorrections } from './map.ts';
 
-const FILES: Partial<Record<Folder, string[]>> = {
-	places: ['places'],
-	areas: ['rooms', 'areas', 'openings'],
-	furniture: ['furniture', 'columns', 'ramps', 'stairs'],
-};
+const FILES = Object.values(C3NAV_FILES).flatMap((files) => Object.keys(files)).map((name) => `${name}.geojsonl`);
 const now = (name: string) => readFileSync(new URL(name, C3NAV), 'utf8');
 const committed = (name: string) => execFileSync('git', ['show', `HEAD:./${name}`], { cwd: C3NAV, encoding: 'utf8', maxBuffer: 1e8 });
+const read = (from: (name: string) => string) => FILES.flatMap((name) => parseLines<Line>(from(name), name));
 
-for (const [folder, names] of Object.entries(FILES)) {
-	const read = (from: (name: string) => string) => names.flatMap((name) => parseLines<Line>(from(`${name}.geojsonl`), name));
-	for (const { id, name, changes } of outdatedEdits(readEdits(folder as Folder), read(committed), read(now))) {
-		// As code, because the names come from c3nav, and GitHub would for example notify people whose name is in them.
-		const object = `\`${id}\`${name ? ` (\`${name.replaceAll('`', '')}\`)` : ''}`;
-		console.log(`- ${object} in \`map/${folder}/\`: ${changes[0] === 'removed' ? 'c3nav no longer has it' : `c3nav has changed its ${changes.join(', ')}`}`);
-	}
+// The paths are not from c3nav's data, but from "npm run paths".
+const corrections = readCorrections().filter((c) => c.folder !== 'routes').map((c) => c.line);
+for (const { id, name, changes } of corrections.length ? outdatedEdits(corrections, read(committed), read(now)) : []) {
+	// As code, because the names come from c3nav, and GitHub would for example notify people whose name is in them.
+	const object = `\`${id}\`${name ? ` (\`${name.replaceAll('`', '')}\`)` : ''}`;
+	console.log(`- ${object}: ${changes[0] === 'removed' ? 'c3nav no longer has it' : `c3nav has changed its ${changes.join(', ')}`}`);
 }

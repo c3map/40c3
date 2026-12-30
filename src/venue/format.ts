@@ -42,6 +42,10 @@ export interface Location {
 	room?: number;
 	/** Extra search terms. */
 	search?: string;
+	/** Words for what it is, from map/categories.jsonl. The search treats all places alike that have them. */
+	kind?: string;
+	/** What people have written about it in map/. */
+	description?: string;
 	/** False if c3nav does not offer it in its search. */
 	hidden?: true;
 	/** The room is outdoors. */

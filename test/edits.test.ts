@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { applyEdits, checkEdit, checkWall, FOLDERS, outdatedEdits, type Folder } from '../scripts/edits.ts';
+import {
+	applyEdits, CATEGORY_PROPERTIES, checkAddition, checkCategory, checkCorrection, checkEdit, checkWall, FOLDERS, isKnownId, outdatedEdits, SIZES, type Folder,
+} from '../scripts/edits.ts';
 import { formatLines, parseLines, type Line } from '../scripts/lines.ts';
-import { readEdits, readMap } from '../scripts/map.ts';
+import { readAdditions, readCategories, readCorrections, readMap } from '../scripts/map.ts';
 import { createFloor } from '../src/routing/floor.ts';
-import type { Point } from '../src/venue/format.ts';
+import { CATEGORIES, OWN_IDS, type Point } from '../src/venue/format.ts';
 
 const SQUARE = [[[9.97, 53.56], [9.971, 53.56], [9.971, 53.561], [9.97, 53.56]]];
 const line = (properties: object, geometry: object | null, id?: number | string) => ({ type: 'Feature', ...(id !== undefined && { id }), properties, geometry });
@@ -13,7 +15,9 @@ const point = (lng = 9.97, lat = 53.56) => ({ type: 'Point', coordinates: [lng, 
 const path = (...coordinates: unknown[]) => ({ type: 'LineString', coordinates });
 
 test('all files in map/ are valid', () => {
-	for (const folder of Object.keys(FOLDERS) as Folder[]) assert.doesNotThrow(() => readEdits(folder));
+	assert.ok(readCategories().length);
+	for (const folder of Object.keys(FOLDERS) as Folder[]) assert.doesNotThrow(() => readAdditions(folder));
+	assert.doesNotThrow(() => readCorrections());
 	const map = readMap();
 	assert.ok(map.rooms.length && map.places.length && map.paths.length);
 	for (const list of [map.rooms, map.areas, map.places, map.furniture, map.columns, map.ramps, map.stairs, map.openings]) {
@@ -24,12 +28,17 @@ test('all files in map/ are valid', () => {
 test('the examples in map/README.md work', () => {
 	const text = readFileSync(new URL('../map/README.md', import.meta.url), 'utf8');
 	const examples = [...text.matchAll(/```json\n([^`]+)```/g)].flatMap(([, json]) => parseLines<Line>(json, 'map/README.md'));
-	assert.equal(examples.length, 4);
-	// Only their format, because c3nav can remove the objects at any time.
-	for (const example of examples) assert.doesNotThrow(() => checkEdit(typeof example.id === 'string' ? 'furniture' : 'places', example));
-	for (const { kinds, properties } of Object.values(FOLDERS)) {
-		for (const name of [...Object.keys(kinds), ...Object.keys(properties)]) assert.ok(text.includes(`\`${name}\``), `${name} is explained`);
+	const [categories, objects] = [examples.filter((e) => e.type !== 'Feature'), examples.filter((e) => e.type === 'Feature')];
+	assert.deepEqual([categories.length, objects.length], [1, 6]);
+	const category = checkCategory(categories[0]);
+	for (const example of objects) {
+		// Only their format, because c3nav can remove the objects at any time.
+		if (isKnownId(example.id)) assert.doesNotThrow(() => checkCorrection(example, () => undefined));
+		else if (example.geometry!.type === 'Point') assert.doesNotThrow(() => checkAddition('places', example, category));
+		else assert.doesNotThrow(() => checkAddition('areas', example));
 	}
+	const names = Object.values(FOLDERS).flatMap(({ kinds, properties }) => [...Object.keys(kinds), ...Object.keys(properties)]);
+	for (const name of [...names, ...CATEGORY_PROPERTIES, ...Object.keys(SIZES), ...CATEGORIES]) assert.ok(text.includes(`\`${name}\``), `${name} is explained`);
 });
 
 test('shapes keep their notes, and saving them twice changes nothing', () => {
@@ -60,15 +69,60 @@ test('mistakes are explained', () => {
 		['walls', line({ kind: 'wall', level: '0' }, path([9, 53], ['a', 54])), /no coordinates/],
 		['places', line({ nmae: 'Bar' }, null, 951), /"nmae" is unknown\. Possible are .*name/],
 		['places', line({ name: 5 }, null, 951), /"name" has to be a text/],
-		['places', line({ name: 'Bar', level: '0' }, point()), /needs an "id" from 1000000 on/],
-		['places', line({ level: '0' }, point(), 1000001), /"name" is missing/],
+		['areas', line({ name: 'Bar', level: '0' }, { type: 'Polygon', coordinates: SQUARE }), /needs an "id" from 1000000 on/],
+		['areas', line({ level: '0' }, { type: 'Polygon', coordinates: SQUARE }, 1000001), /"name" is missing/],
 		['places', line({ name: '' }, null, 951), /"name" is empty/],
 		['places', line({ name: 'Bar' }, point(), 1000001), /"level" is missing/],
 		['places', line({ name: 'Bar', level: '0' }, null, 1000001), /no geometry/],
 	];
 	for (const [folder, data, message] of wrong) assert.throws(() => checkEdit(folder, data), message);
-	assert.throws(() => parseLines(`${JSON.stringify(line({}, null, 1))}\n{"type":`, 'map/places/edits.geojsonl'), /^Error: map\/places\/edits\.geojsonl, line 2: this is not a complete JSON object/);
+	assert.throws(() => parseLines(`${JSON.stringify(line({}, null, 1))}\n{"type":`, 'map/corrections.geojsonl'), /^Error: map\/corrections\.geojsonl, line 2: this is not a complete JSON object/);
 	assert.throws(() => parseLines('\n{}', 'map/places/x.geojsonl', (data) => checkEdit('places', data)), /x\.geojsonl, line 2: this is not a GeoJSON feature/);
+});
+
+const BOXES = checkCategory({ id: 'sticker-boxes', name: 'Sticker box', name_de: 'Stickerbox', icon: 'new_label', color: 'project', size: 'small' });
+const box = (properties: object, geometry = point(), id?: number) => checkAddition('places', line({ level: '0', ...properties }, geometry, id), BOXES);
+
+test('a new place only needs a floor and a position', () => {
+	const { id, properties } = box({});
+	assert.deepEqual(properties, { name: 'Sticker box', name_de: 'Stickerbox', level: '0', category: 'sticker-boxes' });
+	assert.equal(id, box({ note: 'seen on day 1', description: 'Next to the door' }).id, 'links stay the same');
+	assert.ok(Number(id) >= OWN_IDS && Number(id) < 2 ** 31);
+
+	const others = [box({}, point(9.9700001)), box({ level: '1' }), checkAddition('places', line({ level: '0' }, point()), { ...BOXES, id: 'art' })];
+	assert.equal(new Set([id, ...others.map((o) => o.id)]).size, 4);
+	const many = Array.from({ length: 2000 }, (_, i) => box({}, point(9.97 + (i % 50) / 1e5, 53.56 + Math.floor(i / 50) / 1e5)).id);
+	assert.equal(new Set(many).size, many.length);
+
+	const named = box({ name: 'Rainbow box' }, point(), 1000001);
+	assert.deepEqual([named.id, named.properties.name, named.properties.name_de], [1000001, 'Rainbow box', undefined], 'not the German name of the category');
+	assert.throws(() => box({ groups: ['Assembly'] }), /"groups" is only for the objects of c3nav/);
+	assert.throws(() => box({}, point(), 951), /"id" has to be a number from 1000000 on.* map\/corrections\.geojsonl/);
+});
+
+test('mistakes in categories are explained', () => {
+	const wrong: [object, RegExp][] = [
+		[{ id: 'Sticker boxes' }, /"id" has to be made of small letters/],
+		[{ id: undefined }, /"id" has to be/],
+		[{ name: '' }, /"name" has to be a text/],
+		[{ icon: undefined }, /"icon" has to be the name of a symbol/],
+		[{ color: '#ff0000' }, /"color" has to be one of help, medical/],
+		[{ size: 'huge' }, /"size" has to be one of large, medium, small/],
+		[{ colour: 'help' }, /"colour" is unknown\. Possible are id, name/],
+	];
+	for (const [change, message] of wrong) assert.throws(() => checkCategory({ ...BOXES, ...change }), message);
+});
+
+test('a correction finds its object in all of c3nav\'s data', () => {
+	const folder = (data: unknown, known?: Folder) => checkCorrection(data, () => known).folder;
+	assert.equal(folder(line({ name: 'Bar' }, null, 951), 'places'), 'places');
+	assert.throws(() => folder(line({ outside: true }, null, 951), 'places'), /"outside" is unknown/, 'only possible for rooms');
+	// Objects that c3nav has removed.
+	const gone = [line({ name: 'Bar' }, null, 951), line({}, point(), 951), line({ hidden: true }, null, 'opening-3-1'), line({ hidden: true }, null, '401-402'), line({ hidden: true }, null, 'obstacle-3')];
+	assert.deepEqual(gone.map((data) => folder(data)), ['areas', 'places', 'areas', 'routes', 'furniture']);
+	assert.throws(() => folder(line({ name: 'Bar', level: '0' }, point())), /"id" is missing/);
+	assert.throws(() => folder(line({ name: 'Bar' }, point(), 1000001)), /1000001 is not from c3nav/);
+	assert.throws(() => folder({}), /not a GeoJSON feature/);
 });
 
 const BASE = [

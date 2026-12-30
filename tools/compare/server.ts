@@ -11,7 +11,7 @@ import type { Plugin } from 'vite';
 import { checkWall } from '../../scripts/edits.ts';
 import { formatLines, parseLines } from '../../scripts/lines.ts';
 
-const NAME = 'map/walls/edits.geojsonl';
+const NAME = 'map/walls/drawn.geojsonl';
 const FILE = new URL(`../../${NAME}`, import.meta.url);
 const PACK = fileURLToPath(new URL('../../scripts/pack.ts', import.meta.url));
 const MAX_SIZE = 5e6;

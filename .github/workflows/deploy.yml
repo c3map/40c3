@@ -120,7 +120,7 @@ jobs:
 
           1. Look at every place on the map, and compare a route there with c3nav.
           2. If they do no harm, run \`npm run data\` and \`npm run check-paths -- --accept\`. Then commit and push \`map/routes/accepted.jsonl\`.
-          3. If only a few paths are different, correct them in \`map/routes/edits.geojsonl\`, see \`map/README.md\`.
+          3. If only a few paths are different, correct them in \`map/corrections.geojsonl\`, see \`map/README.md\`.
           4. If c3nav has many other paths now, collect them again with \`npm run paths\` and \`npm run pack\`. This needs 100 requests to c3nav's route search. Then commit and push \`map/routes/collected.geojsonl\` and \`map/sources.json\`.
 
           Close this issue afterwards. If nothing is done, the next one comes with the next change of the map.
@@ -138,7 +138,7 @@ jobs:
 
           $corrections
 
-          Our corrections still apply. Compare them with the new data in \`map/c3nav/\`, and delete the ones that are no longer needed. Close this issue afterwards.
+          Our corrections in \`map/corrections.geojsonl\` still apply. Compare them with the new data in \`map/c3nav/\`, and delete the ones that are no longer needed. Close this issue afterwards.
           END
 
       # After the steps above, because they compare the new data with the last commit. If anything fails before, the next run

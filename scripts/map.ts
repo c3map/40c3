@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { OWN_IDS, type EditKind, type Point } from '../src/venue/format.ts';
 import type { Category, Group, LabelStyle, Level, MapInfo } from './c3nav.ts';
-import { applyEdits, checkEdit, FOLDERS, type Folder, type Merged } from './edits.ts';
+import { applyEdits, checkAddition, checkCategory, checkCorrection, FOLDERS, isKnownId, type Folder, type Merged, type OwnCategory } from './edits.ts';
 import { changePositions, parseLines, type Geometry, type Line } from './lines.ts';
 import { exactInverse, exactProjection } from './projection.ts';
 
@@ -16,6 +16,8 @@ export const HALLS = 'walls/halls.geojsonl';
 export const COLLECTED = 'routes/collected.geojsonl';
 /** Paths with an obstacle in their way that somebody has looked at. */
 export const ACCEPTED = 'routes/accepted.jsonl';
+const CATEGORIES = 'categories.jsonl';
+const CORRECTIONS = 'corrections.geojsonl';
 const SOURCES = 'sources.json';
 
 /** Metres from the middle of the venue. Farther away, something is wrong, for example latitude and longitude are swapped. */
@@ -52,6 +54,9 @@ export interface Place extends Item {
 	keywords?: string;
 	searchable?: false;
 	groups: number[];
+	/** Only for places that we have added: the id of a line in map/categories.jsonl. */
+	category?: string;
+	description?: string;
 	outside?: true;
 	/** The shape is only c3nav's rectangle. */
 	simplified?: true;
@@ -76,12 +81,68 @@ export function writeGenerated(file: string, content: string, mapUpdate?: string
 	writeFileSync(new URL(SOURCES, MAP), `${JSON.stringify(sources, null, '\t')}\n`);
 }
 
-/** All lines that people have written into a folder. */
-export function readEdits(folder: Folder): Line[] {
+/** The drawing of a Material Symbol. */
+export const symbolFile = (name: string) => new URL(`../node_modules/@material-symbols/svg-400/outlined/${name}-fill.svg`, import.meta.url);
+function checkSymbol(icon?: string): void {
+	if (icon && !existsSync(symbolFile(icon))) throw new Error(`there is no symbol "${icon}". https://fonts.google.com/icons shows all of them.`);
+}
+
+/** The kinds of places that we have added to c3nav's. */
+export function readCategories(): OwnCategory[] {
+	const ids = new Set<string>();
+	return parseLines(read(new URL(CATEGORIES, MAP)), `map/${CATEGORIES}`, (data) => {
+		const category = checkCategory(data);
+		checkSymbol(category.icon);
+		if (ids.has(category.id)) throw new Error(`the id "${category.id}" is there twice.`);
+		ids.add(category.id);
+		return category;
+	});
+}
+
+/** Everything that people have added to a folder. In map/places/, the name of a file is the category of its places. */
+export function readAdditions(folder: Folder, check: (line: Line) => void = () => {}): Line[] {
 	const directory = new URL(`${folder}/`, MAP);
-	const files = readdirSync(directory).filter((name) => name.endsWith('.geojsonl')).sort().map((name) => `${folder}/${name}`);
-	return files.filter((file) => ![TRACED, HALLS, COLLECTED].includes(file))
-		.flatMap((file) => parseLines(read(new URL(file, MAP)), `map/${file}`, (data) => checkEdit(folder, data)));
+	const files = readdirSync(directory).filter((name) => name.endsWith('.geojsonl') && ![TRACED, HALLS, COLLECTED].includes(`${folder}/${name}`)).sort();
+	const categories = folder === 'places' ? readCategories() : [];
+	return files.flatMap((file) => {
+		const name = file.replace('.geojsonl', '');
+		const category = categories.find((c) => c.id === name);
+		if (folder === 'places' && !category) throw new Error(`map/places/${file}: there is no category "${name}" in map/${CATEGORIES}.`);
+		const ids = new Set<unknown>();
+		return parseLines(read(new URL(file, directory)), `map/${folder}/${file}`, (data) => {
+			const line = checkAddition(folder, data, category);
+			if (line.id !== undefined && ids.has(line.id)) throw new Error('it is there twice, with the same "id" or at the same position.');
+			ids.add(line.id);
+			checkSymbol(line.properties.icon);
+			check(line);
+			return line;
+		});
+	});
+}
+
+/** The files of c3nav's data by the folder for additions of the same kind, and the kind of their objects. */
+export const C3NAV_FILES: Partial<Record<Folder, Record<string, string>>> = {
+	places: { places: 'place' },
+	areas: { rooms: 'room', areas: 'area', openings: 'opening' },
+	furniture: { furniture: 'furniture', columns: 'column', ramps: 'ramp', stairs: 'stairs' },
+};
+/** Everything that can be corrected. */
+function readBases(): Record<Folder, Line[]> {
+	const c3nav = (folder: Folder) => Object.entries(C3NAV_FILES[folder]!).flatMap(([name, kind]) =>
+		readRows<Line>(`${name}.geojsonl`).map((line): Line => ({ ...line, properties: { kind, ...line.properties } })));
+	return { places: c3nav('places'), areas: c3nav('areas'), furniture: c3nav('furniture'), walls: [], routes: readGenerated(COLLECTED) };
+}
+const readGenerated = (name: string): Line[] => parseLines(read(new URL(name, MAP)), `map/${name}`);
+
+/** The corrections of c3nav's objects, and in which folder additions of the same kind are. */
+export function readCorrections(bases = readBases(), check: (line: Line) => void = () => {}): { folder: Folder; line: Line }[] {
+	const folders = new Map(Object.entries(bases).flatMap(([folder, lines]) => lines.map((line) => [line.id, folder as Folder])));
+	return parseLines(read(new URL(CORRECTIONS, MAP)), `map/${CORRECTIONS}`, (data) => {
+		const correction = checkCorrection(data, (id) => folders.get(id));
+		checkSymbol(correction.line.properties.icon);
+		check(correction.line);
+		return correction;
+	});
 }
 
 /** Without corrections, everything is like in c3nav, for comparing with its images. */
@@ -102,27 +163,27 @@ export function readMap({ withEdits = true } = {}) {
 		return [Math.round(x * 100) / 100, Math.round(y * 100) / 100, ...position.slice(2)];
 	};
 	const levelId = (label: string) => levels.find((l) => l.label === label)?.id;
-	const readLines = (file: URL, name: string): Line[] => parseLines(read(file), name);
-	const c3nav = (name: string, kind: string) =>
-		readLines(new URL(`${name}.geojsonl`, C3NAV), name).map((line): Line => ({ ...line, properties: { kind, ...line.properties } }));
 
-	function check(folder: Folder, lines: Line[]): Line[] {
-		for (const { id, geometry } of lines) {
-			if (geometry) changePositions(geometry, (position) => {
-				const [x, y] = toLocal(position[0], position[1]);
-				if (Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) < FARTHEST) return position;
-				throw new Error(`map/${folder}/: ${id ?? 'an object without an id'} is not at the venue, but at ${position.slice(0, 2).join(', ')}. The longitude comes first.`);
-			});
-		}
-		return lines;
+	function checkPosition({ geometry }: Line): void {
+		if (geometry) changePositions(geometry, (position) => {
+			const [x, y] = toLocal(position[0], position[1]);
+			if (Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) < FARTHEST) return position;
+			throw new Error(`it is not at the venue, but at ${position.slice(0, 2).join(', ')}. The longitude comes first.`);
+		});
 	}
-	const merge = (folder: Folder, base: Line[]): Merged[] =>
-		applyEdits(base, withEdits ? check(folder, readEdits(folder)) : [], (text) => problems.push(`map/${folder}/: ${text}`));
+	const bases = readBases();
+	const corrections = withEdits ? readCorrections(bases, checkPosition) : [];
+	const merge = (folder: Folder): Merged[] => applyEdits(
+		bases[folder],
+		withEdits ? [...readAdditions(folder, checkPosition), ...corrections.filter((c) => c.folder === folder).map((c) => c.line)] : [],
+		(text) => problems.push(`map/${CORRECTIONS}: ${text}`),
+	);
 
 	/** The level of an object from its own property, or from its room. */
 	function toItem({ id, properties, geometry, isDrawn, hasMoved }: Merged, folder: Folder, levelOfRoom: (id: number) => number | undefined): Item[] {
 		const { level: label, label_at, groups: chosen, label_style, to_level, ...others } = properties;
-		const name = `map/${folder}/: ${id ?? 'an object without an id'}`;
+		const file = isKnownId(id) ? CORRECTIONS : `${folder}/${others.category ? `${others.category}.geojsonl` : ''}`;
+		const name = `map/${file}: ${id ?? 'an object without an id'}${others.name ? ` (${others.name})` : ''}`;
 		const level = label === undefined ? levelOfRoom(others.room ?? others.rooms?.[0]) : levelId(label);
 		if (level === undefined) {
 			problems.push(label === undefined ? `${name} is in a room that does not exist (any more).` : `${name} is on the floor "${label}", which does not exist (any more).`);
@@ -146,16 +207,13 @@ export function readMap({ withEdits = true } = {}) {
 		} as Item];
 	}
 
-	const areaBase = [...c3nav('rooms', 'room'), ...c3nav('areas', 'area'), ...c3nav('openings', 'opening')];
-	const areaLines = merge('areas', areaBase);
+	const areaLines = merge('areas');
 	const rooms = areaLines.filter((l) => l.properties.kind === 'room').flatMap((l) => toItem(l, 'areas', () => undefined)) as Place[];
 	const levelOfRoom = new Map(rooms.map((r) => [r.id, r.level]));
 	const items = (folder: Folder, lines: Merged[]) => lines.flatMap((l) => toItem(l, folder, (id) => levelOfRoom.get(id)));
 	const others = items('areas', areaLines.filter((l) => l.properties.kind !== 'room'));
-	const places = items('places', merge('places', c3nav('places', 'place'))) as Place[];
-	const furniture = items('furniture', merge('furniture', [
-		...c3nav('furniture', 'furniture'), ...c3nav('columns', 'column'), ...c3nav('ramps', 'ramp'), ...c3nav('stairs', 'stairs'),
-	]));
+	const places = items('places', merge('places')) as Place[];
+	const furniture = items('furniture', merge('furniture'));
 	const areas = others.filter((a) => a.kind !== 'opening') as Place[];
 
 	const ownIds = [...rooms, ...areas, ...places].map((item) => item.id).filter((id) => id >= OWN_IDS);
@@ -163,28 +221,28 @@ export function readMap({ withEdits = true } = {}) {
 	if (twice) throw new Error(`map/places/ and map/areas/: two objects have the id ${twice}.`);
 
 	// The subtitles of c3nav's places contain the names of their rooms.
-	const namesBefore = new Map(areaBase.map((l) => [l.id, l.properties.name]));
+	const namesBefore = new Map(bases.areas.map((l) => [l.id, l.properties.name]));
 	const renamed = new Map(rooms.filter((r) => namesBefore.has(r.id) && namesBefore.get(r.id) !== r.name).map((r) => [r.id, r.name]));
 	for (const place of [...areas, ...places]) {
 		const name = renamed.get(place.room!);
 		if (name) place.subtitle = place.subtitle?.replace(`, ${namesBefore.get(place.room!)}, `, `, ${name}, `);
 	}
 
-	const generated = (name: string) => readLines(new URL(name, MAP), `map/${name}`);
 	return {
 		info, levels, groups, categories, labelStyles, problems, toLocal, toLngLat,
+		ownCategories: readCategories(),
 		rooms, areas, places,
 		openings: others.filter((a) => a.kind === 'opening') as Shape[],
 		furniture: furniture.filter((f) => f.kind === 'furniture') as Shape[],
 		columns: furniture.filter((f) => f.kind === 'column') as Shape[],
 		ramps: furniture.filter((f) => f.kind === 'ramp') as Shape[],
 		stairs: furniture.filter((f) => f.kind === 'stairs'),
-		walls: items('walls', merge('walls', [])) as (Item & { kind: EditKind })[],
+		walls: items('walls', merge('walls')) as (Item & { kind: EditKind })[],
 		/** What scripts/walls.ts has found in c3nav's images. */
-		traced: items('walls', generated(TRACED).map((l) => ({ ...l, isDrawn: true }) as Merged)),
+		traced: items('walls', readGenerated(TRACED).map((l) => ({ ...l, isDrawn: true }) as Merged)),
 		/** The outlines of the halls and other buildings from OpenStreetMap. */
-		halls: existsSync(new URL(HALLS, MAP)) ? generated(HALLS) : [],
-		paths: items('routes', merge('routes', generated(COLLECTED))) as PathLine[],
+		halls: existsSync(new URL(HALLS, MAP)) ? readGenerated(HALLS) : [],
+		paths: items('routes', merge('routes')) as PathLine[],
 	};
 }
 export type VenueMap = ReturnType<typeof readMap>;

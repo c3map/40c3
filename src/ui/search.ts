@@ -62,8 +62,8 @@ export function createSearch(locations: Location[], levels: Level[] = []): Searc
 				location,
 				names: names.map(plain),
 				accents: accented(names.join(' ')),
-				synonyms: SYNONYMS[location.icon ?? ''] ?? '',
-				rest: plain(`${location.search ?? ''} ${location.subtitle ?? ''}`),
+				synonyms: [SYNONYMS[location.icon ?? ''], plain(location.kind ?? '')].filter(Boolean).join(' '),
+				rest: plain(`${location.search ?? ''} ${location.subtitle ?? ''} ${location.description ?? ''}`),
 				unnamed: isUnnamed(location),
 			};
 		});

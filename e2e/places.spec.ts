@@ -1,5 +1,5 @@
 import { button, card, expect, open, test, title } from './fixtures.ts';
-import { BOOTH, CAFE, NOW } from './venue.ts';
+import { BOOTH, CAFE, LOFT, NOW } from './venue.ts';
 
 test('the card shows the talks at this time', async ({ page }) => {
 	await open(page, BOOTH.id);
@@ -20,6 +20,14 @@ test('after the last talk, and at places without talks', async ({ page }) => {
 	await open(page, CAFE.id);
 	await expect(title(page)).toHaveText(CAFE.name);
 	await expect(card(page).locator('.talks')).toHaveCount(0);
+});
+
+test('the card shows what people have written about a place', async ({ page }) => {
+	await open(page, LOFT.id);
+	await expect(card(page)).toContainText('Behind the <b>blue</b> stairs.');
+	await page.goto('about:blank');
+	await open(page, CAFE.id);
+	await expect(card(page).locator('p')).toHaveCount(1);
 });
 
 test('a link to the place can be shared', async ({ page, baseURL }) => {

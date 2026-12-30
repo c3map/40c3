@@ -52,7 +52,7 @@ function add(id: number, name: string, { level, at, room }: { level: number; at:
 /** The first two are in the same hall. */
 export const BOOTH = add(1_999_001, 'Test booth', freeSpot(HALL));
 export const CAFE = add(1_999_002, 'Test Café', freeSpot(HALL), { de: 'Prüfstand', icon: 'wc', category: 'toilet' });
-export const LOFT = add(1_999_003, 'Test loft', freeSpot(HALL_UPSTAIRS));
+export const LOFT = add(1_999_003, 'Test loft', freeSpot(HALL_UPSTAIRS), { kind: 'Trial box, Probekiste, trial boxes', description: 'Behind the <b>blue</b> stairs.' });
 /** Next to the buildings on the highest floor, where nothing leads. */
 export const ISLAND = add(1_999_004, 'Test island', { level: venue.levels.at(-1)!.id, at: venue.initialBounds[0] });
 

@@ -24,8 +24,10 @@ jobs:
       - run: npm ci
       - name: Check the types
         run: npm run check
-      - name: Pack the map with all corrections in map/
-        run: npm run pack -- --strict
+      - name: Pack the map with everything in map/
+        run: |
+          npm run pack -- --strict
+          npm run icons
       - name: Test the code and the data
         run: npm test
       - name: Build the page

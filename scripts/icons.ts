@@ -1,14 +1,14 @@
-/** Collects the Material Symbols used by the current map into src/map/icons.json. */
+/** Collects the Material Symbols of the current map and of all our categories into src/map/icons.json. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Venue } from '../src/venue/format.ts';
+import { readCategories, symbolFile } from './map.ts';
 
 const venue: Venue = JSON.parse(readFileSync(new URL('../public/venue.json', import.meta.url), 'utf8'));
-const names = [...new Set(venue.locations.flatMap((l) => l.icon ?? []))].sort();
+const names = [...new Set([...venue.locations.flatMap((l) => l.icon ?? []), ...readCategories().map((c) => c.icon)])].sort();
 const icons: Record<string, string> = {};
 for (const name of names) {
 	try {
-		const url = new URL(`../node_modules/@material-symbols/svg-400/outlined/${name}-fill.svg`, import.meta.url);
-		icons[name] = readFileSync(url, 'utf8').match(/ d="([^"]+)"/)![1];
+		icons[name] = readFileSync(symbolFile(name), 'utf8').match(/ d="([^"]+)"/)![1];
 	} catch {
 		console.warn(`No symbol for "${name}"; the viewer will show a dot.`);
 	}

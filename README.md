@@ -43,12 +43,12 @@ Offline use needs the production version: `npm run build && npx vite preview`.
 | Download     | `scripts/fetch.ts`         | `map/c3nav/`: c3nav's data, one object per line. `scripts/c3nav.ts` converts the answers of the API                                                       |
 | Talks        | `scripts/talks.ts`         | `data/talks.json`: talks and sessions, from the [schedule](https://api.events.ccc.de/congress/2026/schedule.json)                                         |
 | Halls        | `scripts/halls.ts`         | `map/walls/halls.geojsonl`: outer walls of the halls and four neighbouring buildings from OpenStreetMap, renewed by hand with `npm run halls`             |
-| Corrections  | `scripts/map.ts`           | c3nav's data together with everything that people have written into `map/`, by the rules in `scripts/edits.ts`                                            |
+| Additions    | `scripts/map.ts`           | c3nav's data together with the places, corrections and shapes from people in `map/`, by the rules in `scripts/edits.ts`                                   |
 | Pack         | `scripts/pack.ts`          | `public/venue.json`: coordinates as centimetre differences; `public/status.json`: its version and the time of the last check                              |
 | Paths        | `scripts/paths.ts`         | `map/routes/collected.geojsonl`: main paths for the directions, renewed by hand with `npm run paths`                                                      |
 | Path check   | `scripts/check-paths.ts`   | A list of paths that do not fit the map, without the known ones in `map/routes/accepted.jsonl`                                                            |
-| Edit check   | `scripts/check-edits.ts`   | A list of corrections in `map/` whose objects c3nav has changed since                                                                                     |
-| Icons        | `scripts/icons.ts`         | `src/map/icons.json`: only the symbols in use                                                                                                             |
+| Edit check   | `scripts/check-edits.ts`   | A list of the lines in `map/corrections.geojsonl` whose objects c3nav has changed since                                                                   |
+| Icons        | `scripts/icons.ts`         | `src/map/icons.json`: only the symbols of the map and of the categories in `map/categories.jsonl`                                                         |
 | App icon     | `scripts/app-icon.ts`      | `public/icon-*.png`: from `public/icon.svg`, renewed by hand with `npm run app-icon`                                                                      |
 | Link preview | `scripts/preview-image.ts` | `public/preview.png`: a picture of the map, renewed by hand with `npm run preview-image`                                                                  |
 | Walls        | `scripts/walls.ts`         | `map/walls/traced.geojsonl`: walls, unused buildings, doors and the floors of rooms, traced from c3nav's map images, renewed by hand with `npm run walls` |
@@ -134,7 +134,7 @@ nowhere else. If that file is empty, the map falls back to the rectangles. c3nav
 [ROADMAP.md](ROADMAP.md).
 
 The page can also draw what c3nav does not give to guests, after a look on site: closed rooms, walls and doors. While
-drawing, it only shows our own map. Every shape is saved at once in `map/walls/edits.geojsonl`, which has to be committed.
+drawing, it only shows our own map. Every shape is saved at once in `map/walls/drawn.geojsonl`, which has to be committed.
 The map shows the shapes, and routes lead around them and through the doors.
 
 ## On the home screen

@@ -21,7 +21,7 @@
     "dev": "vite",
     "check": "tsc --noEmit",
     "test": "node --test",
-    "test:browser": "npm run pack && npm run build && playwright test",
+    "test:browser": "npm run pack && npm run icons && npm run build && playwright test",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {

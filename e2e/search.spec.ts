@@ -22,6 +22,15 @@ test('accents, German names and other words for it work as well', async ({ page 
 	await expect(title(page)).toHaveText(CAFE.name);
 });
 
+test('a place is found by its category', async ({ page }) => {
+	await open(page);
+	for (const query of ['trial boxes', 'probekiste']) {
+		await page.locator('#query').fill(query);
+		await expect(page.locator('#results button'), query).toHaveCount(1);
+		await expect(page.locator('#results button')).toContainText(LOFT.name);
+	}
+});
+
 test('the nearest places come first', async ({ page }) => {
 	const names = () => page.locator('#results button').evaluateAll((list) => list.map((b) => b.firstChild!.textContent));
 	for (const start of [LOFT, BOOTH]) {

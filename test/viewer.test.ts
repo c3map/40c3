@@ -47,6 +47,17 @@ test('equally good results are sorted by distance, and another floor is further 
 	assert.equal(names()[0][0], 6, 'without a position, short names come first');
 });
 
+test('all places of a category are found by its name', () => {
+	const kind = 'Sticker box, Stickerbox, sticker boxes, Aufkleber';
+	const find = createSearch([
+		place(1, 'Rainbow box', { kind, icon: 'new_label', level: 1, point: [100, 0] }), place(2, 'Sticker box', { kind, level: 1, point: [900, 0] }),
+		place(3, 'Sticker Exchange', { icon: 'new_label', level: 1, point: [0, 0] }), place(4, 'Tent', { description: 'Also has stickers', level: 1, point: [0, 0] }),
+	], [{ id: 1, label: '0', title: '', index: '0' }]);
+	const names = (query: string) => find(query, { level: 1, point: [0, 0] }).map((r) => r.location.id);
+	for (const query of ['sticker box', 'sticker boxes', 'STICKERBOX', 'aufkleber']) assert.deepEqual(names(query), [1, 2], query);
+	assert.deepEqual(names('sticker'), [1, 2, 3, 4], 'other places with this word come after them');
+});
+
 test('search ignores case and accents, and leaves out hidden places', () => {
 	assert.deepEqual(ids('CAFE grossen'), [5]);
 	assert.deepEqual(ids('secret'), []);
