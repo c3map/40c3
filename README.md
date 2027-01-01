@@ -169,20 +169,20 @@ The browser stores the venue data. Once an hour while it is online, it loads the
 if its version is a different one. "Map updated" in the corner of the map is the time when c3nav was asked for a new map the
 last time, not the time of its last change.
 
-`.github/workflows/deploy.yml` publishes the site on GitHub Pages after every push to `main` and once an hour, with
-the newest map and talks. In the settings of the repository, the source of GitHub Pages has to be
+`.github/workflows/deploy.yml` publishes the site on GitHub Pages after every push to `main`, and once an hour during the
+congress, with the newest map and talks. In the settings of the repository, the source of GitHub Pages has to be
 "GitHub Actions", and the custom domain is `40c3.c3map.de`. If c3nav has changed its map, the hourly run commits the new
 data in `map/c3nav/`, so its history shows what was changed and when. `npm run data` changes the same files on your
 computer. If `git pull` complains about them, `git checkout map/c3nav` discards your copy.
 
-GitHub's own schedule does not work reliably in new repositories. So every run also starts `.github/workflows/next-update.yml`,
-which waits for an hour and starts the next one. The wait is the timer of the environment `hourly` in the settings of the
-repository. If GitHub's schedule works as well, its runs restart the timer. GitHub pauses the schedule if a public repository
-has no activity for 60 days.
+The hourly updates are turned off since the end of the congress. GitHub's own schedule does not work reliably in new
+repositories. So every run starts `.github/workflows/next-update.yml` if that is enabled, which waits for an hour and starts
+the next one. The wait is the timer of the environment `hourly` in the settings of the repository. To turn the updates on
+again, enable "Next update" under "Actions", and run it once.
 
 Now and then, GitHub Pages reports success, but still serves the old page. So every run compares the live `status.json` with
 the new one. If it is still the old one after three minutes, the update is repeated once. If that does not help either, the
-run fails, and the next one starts an hour later.
+run fails.
 
 ## Limits
 

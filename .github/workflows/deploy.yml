@@ -3,8 +3,6 @@ name: Deploy
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: '17 * * * *' # hourly, but not at the full hour, when GitHub is busiest
   workflow_dispatch:
     inputs:
       hourly:
@@ -26,7 +24,7 @@ concurrency:
   group: pages
 
 env:
-  HOURLY: ${{ github.event_name == 'schedule' || inputs.hourly }}
+  HOURLY: ${{ inputs.hourly }}
 
 jobs:
   deploy:
@@ -191,6 +189,11 @@ jobs:
             # the code, so the repetition does not have to.
             waiting=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy.yml --json status --jq 'map(select(.status == "pending" or .status == "queued")) | length') || true
             if [ "$waiting" = 0 ] && gh workflow run deploy.yml -R "$GITHUB_REPOSITORY" --ref main -f hourly=true -f repeat=true; then exit; fi
+          fi
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/next-update.yml" --jq .state) || true
+          if [ "$state" = disabled_manually ]; then
+            echo 'The hourly updates are turned off.'
+            exit
           fi
           for wait in 10 30 60 0; do
             if gh workflow run next-update.yml -R "$GITHUB_REPOSITORY" --ref main; then exit; fi

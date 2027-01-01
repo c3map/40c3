@@ -2,7 +2,8 @@ name: Next update
 
 # GitHub's own schedule does not work reliably in new repositories. So every update starts this workflow, which waits for an
 # hour and starts the next update. The wait is the timer of the environment "hourly" in the settings of the repository.
-# Nothing runs meanwhile. To stop the chain, cancel the waiting run and disable this workflow.
+# Nothing runs meanwhile. To stop the chain, disable this workflow and cancel the waiting run. To start it again, enable this
+# workflow and run it once.
 on: workflow_dispatch
 
 permissions:
